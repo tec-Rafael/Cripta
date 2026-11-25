@@ -58,7 +58,7 @@ test('monk selects closest opponent and spell lands after casting',()=>{
  const far=enemy(monk.x+3),near=enemy(monk.x+1);s.enemies=[far,near];s.tick(.05);
  assert.equal(s.shots[0].target,near);assert.equal(s.shots[0].kind,'magic');assert.ok(monk.attack>0);
  for(let i=0;i<15;i++)s.tick(.05);
- assert.ok(near.hp<100);assert.equal(far.hp,100);assert.ok(s.effects.some(e=>e.kind==='monkEffect'));
+ assert.ok(near.hp<100);assert.equal(far.hp,100);assert.ok(s.effects.some(e=>e.kind==='monkEffect'));assert.equal(s.effects.find(e=>e.kind==='monkEffect').target,near);
 });
 test('random coast arrivals cover all shores and avoid obstructed or overlapping landing sites',()=>{
  const c=vm.createContext({});for(const file of ['src/world/encounter.js','previews/raid-state.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);

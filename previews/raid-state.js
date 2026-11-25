@@ -24,7 +24,7 @@ function createRaidPreview(level=3,random=Math.random){
  }
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const base=b=>({x:b.x+b.width/2,y:b.y+.5});
- function effect(kind,at){sim.effects.push({kind,x:at.x,y:at.y,time:0,duration:kind==='explosion'?1:.65});}
+ function effect(kind,at){if(kind==='monkEffect')sim.effects=sim.effects.filter(e=>e.kind!==kind||e.target!==at);sim.effects.push({kind,x:at.x,y:at.y,target:kind==='monkEffect'?at:null,time:0,duration:kind==='explosion'?1:.65});}
  function walkable(x,y){return x>=4.3&&x<=28.5&&y>=3&&y<=20.5&&!sim.buildings.some(b=>!b.ruined&&x>b.x-.18&&x<b.x+b.width+.18&&y>b.y-.15&&y<b.y+.85);}
  function path(actor,target){
   const start={x:Math.floor(actor.x)+.5,y:Math.floor(actor.y)+.5},queue=[start],parents=new Map(),key=p=>Math.floor(p.y)*30+Math.floor(p.x);parents.set(key(start),null);

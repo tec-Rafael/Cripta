@@ -51,7 +51,14 @@
    if(s.kind==='arrow'){ctx.save();ctx.translate(px,py);ctx.rotate(Math.atan2(s.target.y-s.fromY,s.target.x-s.fromX));ctx.drawImage(images.arrow,-16,-16,32,32);ctx.restore();}
    else{ctx.fillStyle='#615b43';ctx.strokeStyle='#26343d';ctx.lineWidth=1;ctx.beginPath();ctx.arc(px,s.y*32-6,3,0,Math.PI*2);ctx.fill();ctx.stroke();}
   }
-  for(const e of sim.effects){const image=images[e.kind];sprite(image,e.x,e.y,Math.min(image.width/image.height-1,Math.floor(e.time/e.duration*(image.width/image.height))),e.kind==='explosion'?.65:1);}
+  for(const e of sim.effects){
+   const image=images[e.kind],size=image.height,frame=Math.min(image.width/size-1,Math.floor(e.time/e.duration*(image.width/size)));
+   if(e.kind==='monkEffect'){
+    const target=e.target||e,x=target.x*32,y=target.y*32;
+    // One compact effect follows only the enemy that received this spell.
+    ctx.drawImage(image,frame*size,0,size,size,x-18,y-30,36,36);
+   }else sprite(image,e.x,e.y,frame,e.kind==='explosion'?.65:1);
+  }
  }
  $('start').onclick=()=>sim.start();$('finish').onclick=()=>{if(['arrival','battle'].includes(sim.phase))sim.end();};$('reset').onclick=reset;$('level').onchange=reset;
  $('ruins').onclick=()=>{sim.end();sim.destroy(sim.buildings.find(b=>b.model==='House3'));sim.message='Armazém destruído, estoque zerado. Camponeses sobreviventes vão reconstruir; você também pode clicar nas ruínas.';};
