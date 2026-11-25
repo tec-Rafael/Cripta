@@ -10,15 +10,19 @@
  reset();
  function screenPoint(event){const r=canvas.getBoundingClientRect();return {x:((event.clientX-r.left)-view.x)/(32*view.scale),y:((event.clientY-r.top)-view.y)/(32*view.scale)};}
  function sprite(image,x,y,frame=0,scale=.5,facing=1,frameW){if(!image)return;const h=image.height,w=frameW||h;ctx.save();ctx.translate(x*32,y*32);ctx.scale(facing,1);ctx.drawImage(image,(frame%Math.floor(image.width/w))*w,0,w,h,-w*scale/2,-h*scale/2-13.5,w*scale,h*scale);ctx.restore();}
+ function drawYellow(image,x,y,frame,scale,facing=1){
+  const size=image.height,count=Math.floor(image.width/size);frame=((frame%count)+count)%count;
+  ctx.save();ctx.translate(x*32,y*32);ctx.scale(facing,1);
+  // Fixed feet anchor; exclude the projectile already baked into the source sheet.
+  ctx.drawImage(image,frame*size,0,120,size,-58*scale,-123*scale,120*scale,size*scale);ctx.restore();
+ }
  function actor(a){if(a.hp<=0||a.hidden)return;let image,frame=Math.floor(sim.clock*(a.moving?12:8));
   if(a.role==='gnome'||a.role==='yellow'){image=images[(a.role==='yellow'?'yellow':'gnome')+(a.attack>0?'Strike':a.moving?'Run':'Idle')];if(a.attack>0)frame=Math.min(a.role==='yellow'?11:6,Math.floor((1-a.attack/(a.attackDuration||.38))*(a.role==='yellow'?12:7)));}
   else if(a.working){image=a===sim.player?images.pawnBuild:images[a.color+'pawnAttack'];}
   else if(a.attack>0){image=a===sim.player?images[a.role+'Attack']:images[a.color+a.role+'Attack'];frame=Math.min(image.width/image.height-1,Math.floor((1-a.attack/(a.attackDuration||.38))*(image.width/image.height)));}
   else image=a===sim.player?images[a.role+(a.moving?'Run':'Idle')]:images['npc'+a.color+a.role+(a.moving?'Run':'Idle')];
-  if(a.role==='yellow'){
-   const size=image.height;ctx.save();ctx.translate(a.x*32,a.y*32-(a.hop||0));ctx.scale(a.facing,1);
-   ctx.drawImage(image,frame*size,0,120,size,-29,-size/4-13.5,60,size/2);ctx.restore();
-  }else sprite(image,a.x,a.y-(a.hop||0)/32,frame,.5,a.facing);
+  if(a.role==='yellow')drawYellow(image,a.x,a.y-(a.hop||0)/32,raidYellowFrame(a,Math.floor(image.width/image.height)),.5,a.facing);
+  else sprite(image,a.x,a.y-(a.hop||0)/32,frame,.5,a.facing);
   if(a.hp<a.maxHp||a.role==='gnome'||a.role==='yellow'){const max=a.maxHp||a.initialHp||a.hp;a.initialHp??=a.hp;ctx.fillStyle='#342c30';ctx.fillRect(a.x*32-12,a.y*32-43,24,4);ctx.fillStyle=a.role==='gnome'||a.role==='yellow'?'#e75e56':'#85bb66';ctx.fillRect(a.x*32-11,a.y*32-42,22*Math.min(1,a.hp/max),2);}
  }
  function draw(){
@@ -28,7 +32,11 @@
   ctx.translate(view.x,view.y);ctx.scale(view.scale,view.scale);
   for(let y=3;y<=20;y++)for(let x=4;x<=28;x++){ctx.drawImage(images.terrain,64,64,64,64,x*32,y*32,32,32);}
   ctx.strokeStyle='#b5e8d0';ctx.lineWidth=5;ctx.strokeRect(128,96,800,576);
-  for(const boat of sim.boats){const frame=Math.floor(sim.clock*10)%24;ctx.drawImage(images.boat,frame*158,0,158,128,boat.x*32-40,boat.y*32-35,79,64);if(!boat.arrived)for(let i=boat.unloaded;i<boat.passengers;i++)sprite(images[boat.roles[i]+'Idle'],boat.x+(i-1)*.45,boat.y-.15,frame,.33,1);}
+  for(const boat of sim.boats){const frame=Math.floor(sim.clock*10)%24;ctx.drawImage(images.boat,frame*158,0,158,128,boat.x*32-40,boat.y*32-35,79,64);if(!boat.arrived)for(let i=boat.unloaded;i<boat.passengers;i++){
+   const x=boat.x+(i-1)*.45,y=boat.y-.15;
+   if(boat.roles[i]==='yellow')drawYellow(images.yellowIdle,x,y,raidYellowFrame({},images.yellowIdle.width/images.yellowIdle.height,sim.clock),.33);
+   else sprite(images.gnomeIdle,x,y,frame,.33,1);
+  }}
   const drawables=[...sim.buildings.map(b=>({y:b.y+.7,draw:()=>{
    const model=getBuildingModel(b.model),img=b.model==='Tower'?images.tower:b.color==='Black'?images.houseBlack:images['building'+b.model+b.color];
    if(!b.ruined||sim.clock<b.collapseUntil)ctx.drawImage(img,b.x*32,(b.y+1)*32-model.height/2,model.width/2,model.height/2);

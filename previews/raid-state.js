@@ -1,3 +1,13 @@
+// Shared sprite timing for yellow gnomes on land and aboard boats.
+function raidYellowFrame(actor,frameCount,time=0){
+ if(frameCount<1)return 0;
+ if(actor.attack>0){
+  const elapsed=Math.max(0,(actor.attackDuration||.85)-actor.attack);
+  const frame=elapsed<.5?Math.floor(elapsed/.5*9):9+Math.min(2,Math.floor((elapsed-.5)/.35*3));
+  return Math.min(frameCount-1,frame);
+ }
+ return Math.floor((actor.animTime??time)*(actor.moving?12:8))%frameCount;
+}
 /* Isolated raid simulation: no save APIs and no changes to the live home. */
 function createRaidPreview(level=3,random=Math.random){
  const roles={House1:'pawn',House3:'pawn',Monastery:'monk',Archery:'archer',Barracks:'lancer',Castle:'knight'};
@@ -164,6 +174,10 @@ function createRaidPreview(level=3,random=Math.random){
     let target=worker.repairTarget;if(!target||!needsRepair(target)||claimed.has(target))target=sim.buildings.find(b=>needsRepair(b)&&!claimed.has(b));
     worker.repairTarget=target;if(target){claimed.add(target);if(repairWith(worker,target,dt))worker.repairTarget=null;}
    }
+  }
+  for(const actor of [sim.player,...sim.allies,...sim.enemies]){
+   const animation=actor.attack>0?'attack':actor.moving?'run':'idle';
+   actor.animTime=animation===actor.animation?(actor.animTime||0)+dt:0;actor.animation=animation;
   }
   sim.shots=sim.shots.filter(s=>{s.time+=dt;if(s.time<(s.delay||0))return true;const t=Math.min(1,(s.time-(s.delay||0))/s.duration);s.x=s.fromX+(s.target.x-s.fromX)*t;s.y=s.fromY+(s.target.y-s.fromY)*t;if(t>=1){if(s.kind==='magic')effect('monkEffect',s.target);damage(s.target,s.damage);return false;}return true;});
  }
