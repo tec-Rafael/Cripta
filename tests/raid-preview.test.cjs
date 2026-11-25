@@ -30,12 +30,12 @@ test('surviving villagers rebuild automatically after the raid',()=>{
  for(let i=0;i<150;i++)s.tick(.05);
  assert.equal(b.ruined,false);assert.equal(b.resident.dead,false);
 });
-test('landing is staggered and crosses from boat to dry land before combat',()=>{
+test('landing is staggered and hidden by Dust on walkable land before combat',()=>{
  const s=setup();s.start();let first;
  for(let i=0;i<100;i++){s.tick(.05);if(s.enemies.length){first=s.enemies[0];break;}}
- assert.ok(first.landing);assert.ok(first.x<4.3);assert.equal(s.boats[0].unloaded,1);
+ assert.ok(first.landing);assert.equal(first.hidden,true);assert.ok(s.walkable(first.x,first.y));assert.equal(s.boats[0].unloaded,1);assert.ok(s.effects.some(e=>e.kind==='dust'&&Math.hypot(e.x-first.x,e.y-first.y)<.1));
  for(let i=0;i<20;i++)s.tick(.05);
- assert.equal(first.landing,null);assert.ok(first.x>=4.3);assert.ok(s.boats[0].unloaded>1);
+ assert.equal(first.landing,null);assert.equal(first.hidden,false);assert.ok(first.x>=4.3);assert.ok(s.boats[0].unloaded>1);
 });
 test('villager shelters indoors during attack and leaves after battle',()=>{
  const s=setup();s.start();const a=s.allies.find(a=>a.role==='pawn');s.tick(.05);assert.equal(a.hidden,true);
@@ -59,4 +59,17 @@ test('monk selects closest opponent and spell lands after casting',()=>{
  assert.equal(s.shots[0].target,near);assert.equal(s.shots[0].kind,'magic');assert.ok(monk.attack>0);
  for(let i=0;i<15;i++)s.tick(.05);
  assert.ok(near.hp<100);assert.equal(far.hp,100);assert.ok(s.effects.some(e=>e.kind==='monkEffect'));
+});
+test('random coast arrivals cover all shores and avoid obstructed or overlapping landing sites',()=>{
+ const c=vm.createContext({});for(const file of ['src/world/encounter.js','previews/raid-state.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
+ let seed=123;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;},sides=new Set();
+ for(let trial=0;trial<12;trial++){
+  const s=c.createRaidPreview(8,random);s.start();
+  for(const boat of s.boats){const d=boat.dock;sides.add(d.side);
+   assert.ok(Math.hypot(boat.x-d.x,boat.y-d.y)>=5-1e-9);
+   for(const offset of [-.45,0,.45])assert.ok(s.walkable(d.landX+d.tx*offset,d.landY+d.ty*offset));
+   for(const other of s.boats)if(other!==boat)assert.ok(Math.hypot(d.x-other.dock.x,d.y-other.dock.y)>=3);
+  }
+ }
+ assert.equal(sides.size,4);
 });

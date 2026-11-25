@@ -24,11 +24,11 @@
  function draw(){
   const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,2);if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.imageSmoothingEnabled=false;ctx.fillStyle='#47a6a5';ctx.fillRect(0,0,w,h);
-  const mobile=w<700;view.scale=mobile?Math.max(.8,Math.min(w/650,h/650)):Math.min(w/1000,(h-50)/760);view.x=mobile?w/2-sim.player.x*32*view.scale:(w-960*view.scale)/2;view.y=mobile?h*.45-sim.player.y*32*view.scale:(h-704*view.scale)/2;
+  const mobile=w<700;view.scale=mobile?Math.max(.8,Math.min(w/650,h/650)):Math.min(w/1180,(h-50)/900);view.x=mobile?w/2-sim.player.x*32*view.scale:(w-1120*view.scale)/2+64*view.scale;view.y=mobile?h*.45-sim.player.y*32*view.scale:(h-864*view.scale)/2+64*view.scale;
   ctx.translate(view.x,view.y);ctx.scale(view.scale,view.scale);
   for(let y=3;y<=20;y++)for(let x=4;x<=28;x++){ctx.drawImage(images.terrain,64,64,64,64,x*32,y*32,32,32);}
   ctx.strokeStyle='#b5e8d0';ctx.lineWidth=5;ctx.strokeRect(128,96,800,576);
-  for(const boat of sim.boats){const frame=Math.floor(sim.clock*10)%24;ctx.drawImage(images.boat,frame*158,0,158,128,boat.x*32-40,boat.y*32-35,79,64);if(!boat.arrived)for(let i=boat.unloaded;i<boat.passengers;i++)sprite(images[(i===1?'yellow':'gnome')+'Idle'],boat.x+(i-1)*.45,boat.y-.15,frame,.33,1);}
+  for(const boat of sim.boats){const frame=Math.floor(sim.clock*10)%24;ctx.drawImage(images.boat,frame*158,0,158,128,boat.x*32-40,boat.y*32-35,79,64);if(!boat.arrived)for(let i=boat.unloaded;i<boat.passengers;i++)sprite(images[boat.roles[i]+'Idle'],boat.x+(i-1)*.45,boat.y-.15,frame,.33,1);}
   const drawables=[...sim.buildings.map(b=>({y:b.y+.7,draw:()=>{
    const model=getBuildingModel(b.model),img=b.model==='Tower'?images.tower:b.color==='Black'?images.houseBlack:images['building'+b.model+b.color];
    if(!b.ruined||sim.clock<b.collapseUntil)ctx.drawImage(img,b.x*32,(b.y+1)*32-model.height/2,model.width/2,model.height/2);

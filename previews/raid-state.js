@@ -53,7 +53,23 @@ function createRaidPreview(level=3,random=Math.random){
   if(sim.level<3||['arrival','battle'].includes(sim.phase))return false;
   sim.phase='arrival';sim.enemies=[];sim.boats=[];sim.repair=null;sim.message='Barcos inimigos se aproximando!';
   const count=Math.min(24,3+sim.level+Math.floor(random()*3));
-  for(let i=0;i<Math.ceil(count/3);i++)sim.boats.push({x:-2-i*2,y:6+(i%4)*3,passengers:Math.min(3,count-i*3),arrived:false,index:i,unloaded:0,dockTime:0});
+  // Pick only coast sites with three clear landing positions; keep boats separated.
+  const coast=[];
+  for(let y=4.5;y<=19.5;y+=1.5){
+   coast.push({side:'west',x:2.7,y,landX:4.7,landY:y,nx:-1,ny:0,tx:0,ty:1});
+   coast.push({side:'east',x:30.3,y,landX:28.2,landY:y,nx:1,ny:0,tx:0,ty:1});
+  }
+  for(let x=5.5;x<=27;x+=1.5){
+   coast.push({side:'north',x,y:1.6,landX:x,landY:3.5,nx:0,ny:-1,tx:1,ty:0});
+   coast.push({side:'south',x,y:22.4,landX:x,landY:20.2,nx:0,ny:1,tx:1,ty:0});
+  }
+  let candidates=coast.filter(site=>[-.45,0,.45].every(offset=>walkable(site.landX+site.tx*offset,site.landY+site.ty*offset)));
+  for(let i=0;i<Math.ceil(count/3)&&candidates.length;i++){
+   const dock=candidates[Math.floor(random()*candidates.length)],passengers=Math.min(3,count-i*3);
+   const roles=Array.from({length:passengers},(_,j)=>sim.level>=3&&(j===1||random()<.25)?'yellow':'gnome');
+   sim.boats.push({x:dock.x+dock.nx*(5+i*.5),y:dock.y+dock.ny*(5+i*.5),dock,roles,passengers,arrived:false,index:i,unloaded:0,dockTime:0});
+   candidates=candidates.filter(site=>Math.hypot(site.x-dock.x,site.y-dock.y)>=3);
+  }
   return true;
  }
  function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];effect('dust',sim.player);assign(sim.player,'pawn');sim.player.dead=false;sim.player.path=[];sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Os camponeses sobreviventes vão reconstruir.';}
@@ -89,20 +105,24 @@ function createRaidPreview(level=3,random=Math.random){
   if(p.hp>0){if(input.x||input.y){sim.repair=null;const x=p.x+input.x*3.8*dt,y=p.y+input.y*3.8*dt;if(walkable(x,y)){p.x=x;p.y=y;p.moving=true;p.facing=Math.sign(input.x)||p.facing;}}}
   if(sim.phase==='arrival'){
    for(const boat of sim.boats){
-    boat.x=Math.min(2.9,boat.x+2.2*dt);
-    if(boat.x<2.9)continue;
+    const dx=boat.dock.x-boat.x,dy=boat.dock.y-boat.y,d=Math.hypot(dx,dy),step=Math.min(d,2.2*dt);
+    if(d>.001){boat.x+=dx/d*step;boat.y+=dy/d*step;}
+    if(d>step+.001)continue;
     boat.dockTime+=dt;
     if(boat.unloaded<boat.passengers&&boat.dockTime>=.4+boat.unloaded*.7){
-     const i=boat.unloaded++,yellow=sim.level>=3&&(i===1||random()<.25),config=enemyTypes[yellow?'yellowGnome':'gnome'];
+     const i=boat.unloaded++,yellow=boat.roles[i]==='yellow',config=enemyTypes[yellow?'yellowGnome':'gnome'];
      const hp=Math.round(config.hp*(1+.1*(sim.level-1)));
-     sim.enemies.push({x:boat.x,y:boat.y,landing:{fromX:boat.x,fromY:boat.y,x:4.8,y:boat.y+(i-1)*.45,time:0},role:yellow?'yellow':'gnome',hp,maxHp:hp,damage:Math.round(config.damage*(1+.06*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
+     const land={x:boat.dock.landX+boat.dock.tx*(i-1)*.45,y:boat.dock.landY+boat.dock.ty*(i-1)*.45};
+     effect('dust',{x:boat.x+(i-1)*.45,y:boat.y-.15});effect('dust',land);
+     sim.enemies.push({...land,hidden:true,landing:{time:0},role:yellow?'yellow':'gnome',hp,maxHp:hp,damage:Math.round(config.damage*(1+.06*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
     }
     boat.arrived=boat.unloaded===boat.passengers;
    }
    for(const enemy of sim.enemies.filter(e=>e.landing)){
-    const l=enemy.landing;l.time+=dt;const t=Math.min(1,l.time/.8),ease=t*t*(3-2*t);
-    enemy.x=l.fromX+(l.x-l.fromX)*ease;enemy.y=l.fromY+(l.y-l.fromY)*ease;enemy.hop=Math.sin(t*Math.PI)*9;enemy.moving=true;
-    if(t===1){enemy.landing=null;enemy.hop=0;}
+    const l=enemy.landing;l.time+=dt;
+    // Dust covers the transfer: no visible walking or jumping across the water.
+    enemy.hidden=l.time<.28;enemy.moving=false;
+    if(l.time>=.65){enemy.landing=null;enemy.hidden=false;}
    }
    if(sim.boats.every(b=>b.arrived)&&sim.enemies.every(e=>!e.landing)){sim.phase='battle';sim.message='Defenda a vila! Clique perto de um prédio para trocar de classe.';}
   }
