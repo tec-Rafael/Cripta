@@ -10,12 +10,15 @@
  reset();
  function screenPoint(event){const r=canvas.getBoundingClientRect();return {x:((event.clientX-r.left)-view.x)/(32*view.scale),y:((event.clientY-r.top)-view.y)/(32*view.scale)};}
  function sprite(image,x,y,frame=0,scale=.5,facing=1,frameW){if(!image)return;const h=image.height,w=frameW||h;ctx.save();ctx.translate(x*32,y*32);ctx.scale(facing,1);ctx.drawImage(image,(frame%Math.floor(image.width/w))*w,0,w,h,-w*scale/2,-h*scale/2-13.5,w*scale,h*scale);ctx.restore();}
- function actor(a){if(a.hp<=0)return;let image,frame=Math.floor(sim.clock*(a.moving?12:8));
-  if(a.role==='gnome'||a.role==='yellow'){image=images[(a.role==='yellow'?'yellow':'gnome')+(a.attack>0?'Strike':a.moving?'Run':'Idle')];if(a.attack>0)frame=Math.floor((.38-a.attack)/.38*(image.width/image.height));}
+ function actor(a){if(a.hp<=0||a.hidden)return;let image,frame=Math.floor(sim.clock*(a.moving?12:8));
+  if(a.role==='gnome'||a.role==='yellow'){image=images[(a.role==='yellow'?'yellow':'gnome')+(a.attack>0?'Strike':a.moving?'Run':'Idle')];if(a.attack>0)frame=Math.min(a.role==='yellow'?11:6,Math.floor((1-a.attack/(a.attackDuration||.38))*(a.role==='yellow'?12:7)));}
   else if(a.working){image=a===sim.player?images.pawnBuild:images[a.color+'pawnAttack'];}
-  else if(a.attack>0){image=a===sim.player?images[a.role+'Attack']:images[a.color+a.role+'Attack'];frame=Math.floor((.38-a.attack)/.38*(image.width/image.height));}
+  else if(a.attack>0){image=a===sim.player?images[a.role+'Attack']:images[a.color+a.role+'Attack'];frame=Math.min(image.width/image.height-1,Math.floor((1-a.attack/(a.attackDuration||.38))*(image.width/image.height)));}
   else image=a===sim.player?images[a.role+(a.moving?'Run':'Idle')]:images['npc'+a.color+a.role+(a.moving?'Run':'Idle')];
-  sprite(image,a.x,a.y,frame,.5,a.facing);
+  if(a.role==='yellow'){
+   const size=image.height;ctx.save();ctx.translate(a.x*32,a.y*32-(a.hop||0));ctx.scale(a.facing,1);
+   ctx.drawImage(image,frame*size,0,120,size,-29,-size/4-13.5,60,size/2);ctx.restore();
+  }else sprite(image,a.x,a.y-(a.hop||0)/32,frame,.5,a.facing);
   if(a.hp<a.maxHp||a.role==='gnome'||a.role==='yellow'){const max=a.maxHp||a.initialHp||a.hp;a.initialHp??=a.hp;ctx.fillStyle='#342c30';ctx.fillRect(a.x*32-12,a.y*32-43,24,4);ctx.fillStyle=a.role==='gnome'||a.role==='yellow'?'#e75e56':'#85bb66';ctx.fillRect(a.x*32-11,a.y*32-42,22*Math.min(1,a.hp/max),2);}
  }
  function draw(){
@@ -25,16 +28,21 @@
   ctx.translate(view.x,view.y);ctx.scale(view.scale,view.scale);
   for(let y=3;y<=20;y++)for(let x=4;x<=28;x++){ctx.drawImage(images.terrain,64,64,64,64,x*32,y*32,32,32);}
   ctx.strokeStyle='#b5e8d0';ctx.lineWidth=5;ctx.strokeRect(128,96,800,576);
-  for(const boat of sim.boats){const frame=Math.floor(sim.clock*10)%24;ctx.drawImage(images.boat,frame*158,0,158,128,boat.x*32-40,boat.y*32-35,79,64);if(!boat.arrived)for(let i=0;i<boat.passengers;i++)sprite(images[(i===1?'yellow':'gnome')+'Idle'],boat.x+(i-1)*.45,boat.y-.15,frame,.33,1);}
+  for(const boat of sim.boats){const frame=Math.floor(sim.clock*10)%24;ctx.drawImage(images.boat,frame*158,0,158,128,boat.x*32-40,boat.y*32-35,79,64);if(!boat.arrived)for(let i=boat.unloaded;i<boat.passengers;i++)sprite(images[(i===1?'yellow':'gnome')+'Idle'],boat.x+(i-1)*.45,boat.y-.15,frame,.33,1);}
   const drawables=[...sim.buildings.map(b=>({y:b.y+.7,draw:()=>{
    const model=getBuildingModel(b.model),img=b.model==='Tower'?images.tower:b.color==='Black'?images.houseBlack:images['building'+b.model+b.color];
-   if(!b.ruined)ctx.drawImage(img,b.x*32,(b.y+1)*32-model.height/2,model.width/2,model.height/2);
+   if(!b.ruined||sim.clock<b.collapseUntil)ctx.drawImage(img,b.x*32,(b.y+1)*32-model.height/2,model.width/2,model.height/2);
    else{ctx.fillStyle='#594938';ctx.fillRect(b.x*32,b.y*32,b.width*32,23);for(let i=0;i<b.width;i++)ctx.drawImage(images.rock,b.x*32+i*28,b.y*32-12,48,48);ctx.fillStyle='#fff1c8';ctx.font='11px Georgia';ctx.textAlign='center';ctx.fillText('Reconstruir', (b.x+b.width/2)*32,b.y*32+33);}
-   if(b.fire>0)for(let i=0;i<b.width;i++)sprite(images.fire,b.x+i+.5,b.y+.3,Math.floor(sim.clock*12),.8);
+   if(b.fire>0&&!b.ruined)for(let i=0;i<b.width;i++){sprite(images.fire,b.x+i+.5,b.y+.3,Math.floor(sim.clock*10+i*2),.7);sprite(images.fire,b.x+i+.5,b.y-1.1,Math.floor(sim.clock*10+i*2+3),.65);}
    if(!b.protected){ctx.fillStyle='#402d28';ctx.fillRect(b.x*32,b.y*32+25,b.width*32,4);ctx.fillStyle='#89b76e';ctx.fillRect(b.x*32,b.y*32+25,b.width*32*b.hp/b.maxHp,4);}
   }})),...[sim.player,...sim.allies,...sim.enemies].map(a=>({y:a.y,draw:()=>actor(a)}))];
   drawables.sort((a,b)=>a.y-b.y).forEach(item=>item.draw());
-  for(const s of sim.shots){ctx.fillStyle=s.kind==='magic'?'#bffb8f':'#785c35';ctx.beginPath();ctx.arc(s.x*32,s.y*32-20-Math.sin(s.time/s.duration*Math.PI)*18,s.kind==='magic'?5:3,0,Math.PI*2);ctx.fill();}
+  for(const s of sim.shots){
+   if(s.time<(s.delay||0)||s.kind==='magic')continue;
+   const t=Math.min(1,(s.time-(s.delay||0))/s.duration),px=s.x*32,py=s.y*32-20-Math.sin(t*Math.PI)*18;
+   if(s.kind==='arrow'){ctx.save();ctx.translate(px,py);ctx.rotate(Math.atan2(s.target.y-s.fromY,s.target.x-s.fromX));ctx.drawImage(images.arrow,-16,-16,32,32);ctx.restore();}
+   else{ctx.fillStyle='#ae8752';ctx.strokeStyle='#493a32';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(px,py,4,3,0,0,Math.PI*2);ctx.fill();ctx.stroke();}
+  }
   for(const e of sim.effects){const image=images[e.kind];sprite(image,e.x,e.y,Math.min(image.width/image.height-1,Math.floor(e.time/e.duration*(image.width/image.height))),e.kind==='explosion'?.65:1);}
  }
  $('start').onclick=()=>sim.start();$('finish').onclick=()=>{if(['arrival','battle'].includes(sim.phase))sim.end();};$('reset').onclick=reset;$('level').onchange=reset;

@@ -34,31 +34,31 @@ function createRaidPreview(level=3,random=Math.random){
  }
  function destroy(b){
   if(b.protected||b.ruined)return false;
-  b.hp=0;b.ruined=true;b.fire=0;if(b.stock)for(const k in b.stock)b.stock[k]=0;
+  b.hp=0;b.ruined=true;b.collapseUntil=sim.clock+.45;b.fire=0;if(b.stock)for(const k in b.stock)b.stock[k]=0;
   effect('explosion',base(b));if(b.resident&&!b.resident.dead){b.resident.dead=true;b.resident.hp=0;effect('dust',b.resident);}
   return true;
  }
  function damage(target,amount){
-  if(target.model){if(target.protected||target.ruined)return;target.hp=Math.max(0,target.hp-amount);target.fire=.8;if(!target.hp)destroy(target);return;}
+  if(target.model){if(target.protected||target.ruined)return;target.hp=Math.max(0,target.hp-amount);target.fire=1;target.lastHit=sim.clock;return;}
   if(target.hp<=0)return;target.hp=Math.max(0,target.hp-amount);
   if(!target.hp){target.dead=true;effect('dust',target);if(target===sim.player){sim.message='Você caiu. A defesa continua; pode retomar o teste após a batalha.';}}
  }
  function attack(actor,target,config){
-  if(actor.cooldown>0||!target||target.hp<=0)return;
-  actor.cooldown=config.interval||1;actor.attack=.38;actor.facing=Math.sign(target.x-actor.x)||actor.facing;
-  if(config.range>2)sim.shots.push({x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,target,damage:config.damage,time:0,duration:.4,kind:actor.role==='monk'?'magic':'arrow'});
+  if(actor.cooldown>0||!target||target.hp<=0&&!target.model)return;
+  actor.cooldown=config.interval||1;actor.attackDuration=actor.role==='yellow'?.85:actor.role==='monk'?.8:.38;actor.attack=actor.attackDuration;actor.facing=Math.sign(target.x-actor.x)||actor.facing;
+  if(config.range>2)sim.shots.push({x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,target,damage:config.damage,time:0,delay:actor.role==='yellow'?.5:actor.role==='monk'?.35:.18,duration:.4,kind:actor.role==='monk'?'magic':actor.role==='yellow'?'acorn':'arrow'});
   else damage(target,config.damage);
  }
  function start(){
   if(sim.level<3||['arrival','battle'].includes(sim.phase))return false;
   sim.phase='arrival';sim.enemies=[];sim.boats=[];sim.repair=null;sim.message='Barcos inimigos se aproximando!';
   const count=Math.min(24,3+sim.level+Math.floor(random()*3));
-  for(let i=0;i<Math.ceil(count/3);i++)sim.boats.push({x:-2-i*2,y:6+(i%4)*3,passengers:Math.min(3,count-i*3),arrived:false,index:i});
+  for(let i=0;i<Math.ceil(count/3);i++)sim.boats.push({x:-2-i*2,y:6+(i%4)*3,passengers:Math.min(3,count-i*3),arrived:false,index:i,unloaded:0,dockTime:0});
   return true;
  }
- function end(){sim.phase='repair';sim.enemies=[];sim.boats=[];effect('dust',sim.player);assign(sim.player,'pawn');sim.player.dead=false;sim.player.path=[];sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Os camponeses sobreviventes vão reconstruir.';}
+ function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];effect('dust',sim.player);assign(sim.player,'pawn');sim.player.dead=false;sim.player.path=[];sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Os camponeses sobreviventes vão reconstruir.';}
  function needsRepair(b){return !b.protected&&(b.hp<b.maxHp||b.resident?.dead);}
- function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}effect('dust',base(b));}
+ function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;b.underAttack=0;b.lastHit=null;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.hidden=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}effect('dust',base(b));}
  function repairWith(actor,b,dt){
   const goal={x:b.x+b.width/2,y:b.y+1.3};
   if(distance(actor,goal)>.8){move(actor,goal,3.8,dt);return false;}
@@ -79,29 +79,51 @@ function createRaidPreview(level=3,random=Math.random){
  function orderRepair(b){if(['battle','arrival'].includes(sim.phase)||!needsRepair(b))return false;sim.repair=b;return true;}
  function tick(dt,input={x:0,y:0}){
   sim.clock+=dt;
-  for(const b of sim.buildings)b.fire=Math.max(0,b.fire-dt);
+  for(const b of sim.buildings){
+   if(b.fire&&!b.ruined&&sim.clock-(b.lastHit??-99)<1.8)b.underAttack=(b.underAttack||0)+dt;
+   if(!b.ruined&&b.hp<=0&&(b.underAttack||0)>=8)destroy(b);
+  }
   sim.effects=sim.effects.filter(e=>(e.time+=dt)<e.duration);
   for(const actor of [sim.player,...sim.allies,...sim.enemies]){actor.cooldown=Math.max(0,(actor.cooldown||0)-dt);actor.attack=Math.max(0,(actor.attack||0)-dt);actor.moving=false;actor.working=false;}
   const p=sim.player;
   if(p.hp>0){if(input.x||input.y){sim.repair=null;const x=p.x+input.x*3.8*dt,y=p.y+input.y*3.8*dt;if(walkable(x,y)){p.x=x;p.y=y;p.moving=true;p.facing=Math.sign(input.x)||p.facing;}}}
   if(sim.phase==='arrival'){
-   for(const boat of sim.boats){boat.x=Math.min(3.1,boat.x+2.2*dt);if(boat.x>=3.1&&!boat.arrived){boat.arrived=true;for(let i=0;i<boat.passengers;i++){
-    const yellow=sim.level>=3&&(i===1||random()<.25),config=enemyTypes[yellow?'yellowGnome':'gnome'];
-    sim.enemies.push({x:4.5,y:boat.y+i*.4,role:yellow?'yellow':'gnome',hp:Math.round(config.hp*(1+.1*(sim.level-1))),damage:Math.round(config.damage*(1+.06*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
-   }}}
-   if(sim.boats.every(b=>b.arrived)){sim.phase='battle';sim.message='Defenda a vila! Clique perto de um prédio para trocar de classe.';}
+   for(const boat of sim.boats){
+    boat.x=Math.min(2.9,boat.x+2.2*dt);
+    if(boat.x<2.9)continue;
+    boat.dockTime+=dt;
+    if(boat.unloaded<boat.passengers&&boat.dockTime>=.4+boat.unloaded*.7){
+     const i=boat.unloaded++,yellow=sim.level>=3&&(i===1||random()<.25),config=enemyTypes[yellow?'yellowGnome':'gnome'];
+     const hp=Math.round(config.hp*(1+.1*(sim.level-1)));
+     sim.enemies.push({x:boat.x,y:boat.y,landing:{fromX:boat.x,fromY:boat.y,x:4.8,y:boat.y+(i-1)*.45,time:0},role:yellow?'yellow':'gnome',hp,maxHp:hp,damage:Math.round(config.damage*(1+.06*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
+    }
+    boat.arrived=boat.unloaded===boat.passengers;
+   }
+   for(const enemy of sim.enemies.filter(e=>e.landing)){
+    const l=enemy.landing;l.time+=dt;const t=Math.min(1,l.time/.8),ease=t*t*(3-2*t);
+    enemy.x=l.fromX+(l.x-l.fromX)*ease;enemy.y=l.fromY+(l.y-l.fromY)*ease;enemy.hop=Math.sin(t*Math.PI)*9;enemy.moving=true;
+    if(t===1){enemy.landing=null;enemy.hop=0;}
+   }
+   if(sim.boats.every(b=>b.arrived)&&sim.enemies.every(e=>!e.landing)){sim.phase='battle';sim.message='Defenda a vila! Clique perto de um prédio para trocar de classe.';}
   }
   if(['arrival','battle'].includes(sim.phase)){
-   for(const enemy of sim.enemies.filter(e=>e.hp>0)){
-    const fighters=[p,...sim.allies].filter(a=>a.hp>0&&a.role!=='pawn'&&distance(a,enemy)<6).sort((a,b)=>distance(a,enemy)-distance(b,enemy));
+   for(const enemy of sim.enemies.filter(e=>e.hp>0&&!e.landing)){
+    if(enemy.attack>0)continue;
+    const fighters=[p,...sim.allies].filter(a=>a.hp>0&&!a.hidden&&a.role!=='pawn'&&distance(a,enemy)<6).sort((a,b)=>distance(a,enemy)-distance(b,enemy));
     const buildings=sim.buildings.filter(b=>!b.protected&&!b.ruined).sort((a,b)=>distance(base(a),enemy)-distance(base(b),enemy));
     const target=fighters[0]||buildings[0]||(p.hp>0?p:null);if(!target)continue;
     const point=target.model?{x:target.x+target.width/2,y:target.y+1.1}:target;
     if(distance(enemy,point)<=enemy.range+.1)attack(enemy,target,{damage:enemy.damage,range:enemy.range,interval:enemy.role==='yellow'?1.5:1});else move(enemy,point,enemy.speed,dt);
    }
    for(const a of sim.allies.filter(a=>a.hp>0)){
-    if(a.role==='pawn'){move(a,{x:27,y:4},2.5,dt);continue;}
-    const target=sim.enemies.filter(e=>e.hp>0).sort((x,y)=>distance(x,a)-distance(y,a))[0];if(!target)continue;
+    if(a.role==='pawn'){
+     if(a.hidden)continue;
+     const door={x:a.home.x+a.home.width/2,y:a.home.y+1.2};
+     if(distance(a,door)<.8){a.hidden=true;a.path=[];}else move(a,door,2.8,dt);
+     continue;
+    }
+    if(a.attack>0)continue;
+    const target=sim.enemies.filter(e=>e.hp>0&&!e.landing).sort((x,y)=>distance(x,a)-distance(y,a))[0];if(!target)continue;
     const config=stats(a.role);if(distance(a,target)<=config.range)attack(a,target,config);else move(a,target,2.6,dt);
    }
    if(sim.phase==='battle'&&sim.enemies.every(e=>e.hp<=0))end();
@@ -115,8 +137,8 @@ function createRaidPreview(level=3,random=Math.random){
     worker.repairTarget=target;if(target){claimed.add(target);if(repairWith(worker,target,dt))worker.repairTarget=null;}
    }
   }
-  sim.shots=sim.shots.filter(s=>{s.time+=dt;const t=Math.min(1,s.time/s.duration);s.x=s.fromX+(s.target.x-s.fromX)*t;s.y=s.fromY+(s.target.y-s.fromY)*t;if(t>=1){damage(s.target,s.damage);return false;}return true;});
+  sim.shots=sim.shots.filter(s=>{s.time+=dt;if(s.time<(s.delay||0))return true;const t=Math.min(1,(s.time-(s.delay||0))/s.duration);s.x=s.fromX+(s.target.x-s.fromX)*t;s.y=s.fromY+(s.target.y-s.fromY)*t;if(t>=1){if(s.kind==='magic')effect('monkEffect',s.target);damage(s.target,s.damage);return false;}return true;});
  }
- function playerAttack(target){if(!['arrival','battle'].includes(sim.phase)||sim.player.hp<=0||sim.player.role==='pawn')return;target=target||sim.enemies.filter(e=>e.hp>0).sort((a,b)=>distance(a,sim.player)-distance(b,sim.player))[0];const config=stats(sim.player.role);if(target&&distance(target,sim.player)<=config.range)attack(sim.player,target,config);}
+ function playerAttack(target){if(!['arrival','battle'].includes(sim.phase)||sim.player.hp<=0||sim.player.role==='pawn')return;target=target||sim.enemies.filter(e=>e.hp>0&&!e.landing).sort((a,b)=>distance(a,sim.player)-distance(b,sim.player))[0];const config=stats(sim.player.role);if(target&&distance(target,sim.player)<=config.range)attack(sim.player,target,config);}
  return Object.assign(sim,{tick,start,end,interact,orderRepair,playerAttack,destroy,needsRepair,walkable});
 }

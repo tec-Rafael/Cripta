@@ -21,7 +21,7 @@ test('class switching uses dust, monastic defenders cause damage, end returns pl
  const s=setup();s.start();const b=s.buildings.find(b=>b.model==='Monastery');s.player.x=b.x+1.5;s.player.y=b.y+1.3;
  assert.equal(s.interact(b),'changed');assert.equal(s.player.role,'monk');assert.ok(s.effects.some(e=>e.kind==='dust'));
  s.phase='battle';s.boats=[];s.enemies=[{role:'gnome',x:s.player.x+1,y:s.player.y,hp:50,damage:0,range:1,speed:0,cooldown:10}];
- s.playerAttack(s.enemies[0]);for(let i=0;i<10;i++)s.tick(.05);assert.ok(s.enemies[0].hp<50);
+ s.playerAttack(s.enemies[0]);for(let i=0;i<18;i++)s.tick(.05);assert.ok(s.enemies[0].hp<50);
  s.end();assert.equal(s.player.role,'pawn');assert.ok(s.nextRaid>=600&&s.nextRaid<=1200);
 });
 test('surviving villagers rebuild automatically after the raid',()=>{
@@ -29,4 +29,34 @@ test('surviving villagers rebuild automatically after the raid',()=>{
  const worker=s.allies.find(a=>a.role==='pawn'&&a.hp>0);worker.x=b.x+b.width/2;worker.y=b.y+1.3;
  for(let i=0;i<150;i++)s.tick(.05);
  assert.equal(b.ruined,false);assert.equal(b.resident.dead,false);
+});
+test('landing is staggered and crosses from boat to dry land before combat',()=>{
+ const s=setup();s.start();let first;
+ for(let i=0;i<100;i++){s.tick(.05);if(s.enemies.length){first=s.enemies[0];break;}}
+ assert.ok(first.landing);assert.ok(first.x<4.3);assert.equal(s.boats[0].unloaded,1);
+ for(let i=0;i<20;i++)s.tick(.05);
+ assert.equal(first.landing,null);assert.ok(first.x>=4.3);assert.ok(s.boats[0].unloaded>1);
+});
+test('villager shelters indoors during attack and leaves after battle',()=>{
+ const s=setup();s.start();const a=s.allies.find(a=>a.role==='pawn');s.tick(.05);assert.equal(a.hidden,true);
+ s.end();assert.equal(a.hidden,false);assert.equal(a.hp,a.maxHp);
+});
+test('building stays visibly burning between hits then explodes after sustained attacks',()=>{
+ const s=setup();s.phase='battle';for(const a of s.allies){a.hp=0;a.dead=true;}
+ const b=s.buildings.find(b=>b.color==='Blue'&&b.model==='House1');
+ s.player.x=27;s.player.y=20;
+ s.enemies=[{role:'gnome',x:b.x+1,y:b.y+1.1,hp:1000,damage:30,range:1,speed:0,cooldown:0,attack:0}];
+ s.tick(.05);assert.equal(b.fire,1);assert.equal(b.ruined,false);
+ for(let i=0;i<30;i++)s.tick(.05);assert.equal(b.fire,1);assert.equal(b.ruined,false);
+ for(let i=0;i<160&&!b.ruined;i++)s.tick(.05);
+ assert.equal(b.ruined,true);assert.ok(s.effects.some(e=>e.kind==='explosion'));assert.ok(b.collapseUntil>s.clock);
+});
+test('monk selects closest opponent and spell lands after casting',()=>{
+ const s=setup();s.phase='battle';const monk=s.allies.find(a=>a.role==='monk');
+ for(const a of s.allies)if(a!==monk){a.hp=0;a.dead=true;}
+ const enemy=x=>({role:'gnome',x,y:monk.y,hp:100,damage:0,range:1,speed:0,cooldown:100,attack:0});
+ const far=enemy(monk.x+3),near=enemy(monk.x+1);s.enemies=[far,near];s.tick(.05);
+ assert.equal(s.shots[0].target,near);assert.equal(s.shots[0].kind,'magic');assert.ok(monk.attack>0);
+ for(let i=0;i<15;i++)s.tick(.05);
+ assert.ok(near.hp<100);assert.equal(far.hp,100);assert.ok(s.effects.some(e=>e.kind==='monkEffect'));
 });
