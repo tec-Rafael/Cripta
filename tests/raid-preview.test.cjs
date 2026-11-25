@@ -7,15 +7,14 @@ test('raids start at level three, arrive by boat and scale with level',()=>{
  assert.equal(s.phase,'battle');assert.ok(s.enemies.some(e=>e.role==='yellow'));assert.ok(s.enemies.every(e=>e.role!=='bear'));
  const high=setup(8);high.start();assert.ok(high.boats.reduce((n,b)=>n+b.passengers,0)>s.enemies.length);
 });
-test('protected sites cannot be destroyed; warehouse loses stock, has no resident and supports manual repair',()=>{
- const s=setup();for(const b of s.buildings.filter(b=>b.protected)){assert.equal(s.destroy(b),false);assert.equal(b.hp,b.maxHp);}
- const w=s.buildings.find(b=>b.stock);s.destroy(w);assert.ok(Object.values(w.stock).every(n=>n===0));assert.equal(w.resident,undefined);
- // Test manual reconstruction when there are no surviving villagers to help.
- for(const a of s.allies){a.hp=0;a.dead=true;}
- s.player.x=w.x+w.width/2;s.player.y=w.y+1.3;
- assert.equal(s.interact(w),'repair');assert.equal(s.orderRepair(w),true);
+test('destroyed buildings explode, free space and cannot be rebuilt',()=>{
+ const s=setup();for(const b of s.buildings.filter(b=>b.protected))assert.equal(s.destroy(b),false);
+ const w=s.buildings.find(b=>b.stock);assert.equal(s.destroy(w),true);
+ assert.ok(Object.values(w.stock).every(n=>n===0));assert.equal(w.resident,undefined);
+ assert.ok(s.effects.some(e=>e.kind==='explosion'));assert.equal(s.needsRepair(w),false);
+ s.player.x=w.x+1;s.player.y=w.y+1.3;assert.equal(s.interact(w),'unavailable');assert.equal(s.orderRepair(w),false);
  for(let i=0;i<140;i++)s.tick(.05);
- assert.equal(w.ruined,false);assert.equal(w.resident,undefined);assert.equal(w.hp,w.maxHp);assert.ok(Object.values(w.stock).every(n=>n===0));
+ assert.equal(w.ruined,true);assert.ok(s.clock>w.collapseUntil);assert.ok(s.walkable(w.x+1,w.y+.5));
 });
 test('class switching uses dust, monastic defenders cause damage, end returns player to Pawn',()=>{
  const s=setup();s.start();const b=s.buildings.find(b=>b.model==='Monastery');s.player.x=b.x+1.5;s.player.y=b.y+1.3;
@@ -25,13 +24,13 @@ test('class switching uses dust, monastic defenders cause damage, end returns pl
  s.end();assert.equal(s.player.role,'pawn');assert.ok(s.nextRaid>=600&&s.nextRaid<=1200);
 });
 test('only the player can rebuild after the raid',()=>{
- const s=setup(),b=s.buildings.find(b=>b.model==='Archery');s.destroy(b);s.end();
+ const s=setup(),b=s.buildings.find(b=>b.model==='Archery');b.hp=10;s.end();
  const worker=s.allies.find(a=>a.role==='pawn'&&a.hp>0);worker.x=b.x+b.width/2;worker.y=b.y+1.3;
  for(let i=0;i<150;i++)s.tick(.05);
- assert.equal(b.ruined,true);assert.equal(b.resident.dead,true);
+ assert.equal(b.hp,10);assert.equal(b.ruined,false);
  s.player.x=b.x+b.width/2;s.player.y=b.y+1.3;assert.equal(s.orderRepair(b),true);
  for(let i=0;i<150;i++)s.tick(.05);
- assert.equal(b.ruined,false);assert.equal(b.resident.dead,false);
+ assert.equal(b.ruined,false);assert.equal(b.hp,b.maxHp);
 });
 test('landing is staggered and hidden by Dust on walkable land before combat',()=>{
  const s=setup();s.start();let first;
@@ -48,7 +47,7 @@ test('building stays visibly burning between hits then explodes after sustained 
  const s=setup();s.phase='battle';for(const a of s.allies){a.hp=0;a.dead=true;}
  const b=s.buildings.find(b=>b.color==='Blue'&&b.model==='House1');
  s.player.x=27;s.player.y=20;
- s.enemies=[{role:'gnome',x:b.x+1,y:b.y+1.1,hp:1000,damage:30,range:1,speed:0,cooldown:0,attack:0}];
+ s.enemies=[{raidTarget:b,role:'gnome',x:b.x+1,y:b.y+1.1,hp:1000,damage:30,range:1,speed:0,cooldown:0,attack:0}];
  s.tick(.05);assert.equal(b.fire,1);assert.equal(b.ruined,false);
  for(let i=0;i<30;i++)s.tick(.05);assert.equal(b.fire,1);assert.equal(b.ruined,false);
  for(let i=0;i<160&&!b.ruined;i++)s.tick(.05);
@@ -105,4 +104,14 @@ test('encounters use random 10–20 minute delays, are level gated and have stro
  const c=vm.createContext({});for(const file of ['src/world/encounter.js','previews/raid-state.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
  const low=c.createRaidPreview(2,()=>0);low.nextRaid=.01;low.tick(.05);assert.equal(low.phase,'peace');
  for(const roll of [0,.99]){const s=c.createRaidPreview(3,()=>roll);assert.equal(s.nextRaid,600+roll*600);s.nextRaid=.01;s.tick(.05);assert.equal(s.phase,'arrival');assert.ok(s.boats.reduce((n,b)=>n+b.passengers,0)>=11);s.end();assert.equal(s.nextRaid,600+roll*600);}
+});
+
+test('raiders spread among random targets and abandon destroyed buildings',()=>{
+ const s=setup();s.phase='battle';for(const a of s.allies)a.hp=0;
+ s.enemies=Array.from({length:12},()=>({role:'gnome',x:5,y:4,hp:100,damage:0,range:1,speed:1,cooldown:100,attack:0}));
+ s.tick(.05);const targets=new Set(s.enemies.map(e=>e.raidTarget));assert.equal(targets.size,6);
+ for(const b of targets)assert.equal(s.enemies.filter(e=>e.raidTarget===b).length,2);
+ const lost=s.enemies[0].raidTarget;s.destroy(lost);s.tick(.05);assert.ok(s.enemies.every(e=>e.raidTarget!==lost));
+ for(const b of s.buildings)if(!b.protected)s.destroy(b);s.tick(.05);
+ assert.ok(s.enemies.every(e=>e.roam&&s.walkable(e.roam.x,e.roam.y)));
 });

@@ -46,6 +46,7 @@ function createRaidPreview(level=3,random=Math.random){
  }
  function destroy(b){
   if(b.protected||b.ruined)return false;
+  if(sim.repair===b)sim.repair=null;
   b.hp=0;b.ruined=true;b.collapseUntil=sim.clock+.45;b.fire=0;if(b.stock)for(const k in b.stock)b.stock[k]=0;
   effect('explosion',base(b));if(b.resident&&!b.resident.dead){b.resident.dead=true;b.resident.hp=0;effect('dust',b.resident);}
   return true;
@@ -91,7 +92,7 @@ function createRaidPreview(level=3,random=Math.random){
   return true;
  }
  function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];effect('dust',sim.player);assign(sim.player,'pawn');sim.player.dead=false;sim.player.path=[];sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Clique nas construções danificadas para reconstruí-las.';}
- function needsRepair(b){return !b.protected&&(b.hp<b.maxHp||b.resident?.dead);}
+ function needsRepair(b){return !!b&&!b.protected&&!b.ruined&&(b.hp<b.maxHp||b.resident?.dead);}
  function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;b.underAttack=0;b.lastHit=null;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.hidden=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}effect('dust',base(b));}
  function repairWith(actor,b,dt){
   const goal={x:b.x+b.width/2,y:b.y+1.3};
@@ -101,6 +102,7 @@ function createRaidPreview(level=3,random=Math.random){
   if(b.repairTime>=6){restore(b);b.repairTime=0;return true;}return false;
  }
  function interact(b){
+  if(b?.ruined)return 'unavailable';
   if(!b||distance(sim.player,{x:b.x+b.width/2,y:b.y+1})>3)return 'far';
   if(['battle','arrival'].includes(sim.phase)){
    if(b.protected||b.ruined)return 'unavailable';
@@ -149,8 +151,23 @@ function createRaidPreview(level=3,random=Math.random){
    for(const enemy of sim.enemies.filter(e=>e.hp>0&&!e.landing)){
     if(enemy.attack>0)continue;
     const fighters=[p,...sim.allies].filter(a=>a.hp>0&&!a.hidden&&a.role!=='pawn'&&distance(a,enemy)<6).sort((a,b)=>distance(a,enemy)-distance(b,enemy));
-    const buildings=sim.buildings.filter(b=>!b.protected&&!b.ruined).sort((a,b)=>distance(base(a),enemy)-distance(base(b),enemy));
-    const target=fighters[0]||buildings[0]||(p.hp>0?p:null);if(!target)continue;
+    const buildings=sim.buildings.filter(b=>!b.protected&&!b.ruined);
+    // Keep individual random objectives; favor sites with fewer assigned raiders.
+    if(!buildings.includes(enemy.raidTarget)){
+     const loads=buildings.map(b=>({b,count:sim.enemies.filter(e=>e!==enemy&&e.hp>0&&e.raidTarget===b).length}));
+     const least=Math.min(...loads.map(item=>item.count)),choices=loads.filter(item=>item.count===least);
+     enemy.raidTarget=choices.length?choices[Math.floor(random()*choices.length)].b:null;
+     enemy.path=[];enemy.repath=0;
+    }
+    const target=fighters[0]||enemy.raidTarget;
+    if(!target){
+     if(!enemy.roam||distance(enemy,enemy.roam)<.8||sim.clock>enemy.roamUntil){
+      const points=[];for(let y=3.5;y<20.5;y++)for(let x=4.5;x<28.5;x++)if(walkable(x,y))points.push({x,y});
+      enemy.roam=points[Math.floor(random()*points.length)];enemy.roamUntil=sim.clock+8+random()*8;enemy.path=[];
+     }
+     if(enemy.roam)move(enemy,enemy.roam,enemy.speed,dt);
+     continue;
+    }
     const point=target.model?{x:target.x+target.width/2,y:target.y+1.1}:target;
     if(distance(enemy,point)<=enemy.range+.1)attack(enemy,target,{damage:enemy.damage,range:enemy.range,interval:enemy.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact+enemyTypes.yellowGnome.rest):1});else move(enemy,point,enemy.speed,dt);
    }
@@ -166,7 +183,7 @@ function createRaidPreview(level=3,random=Math.random){
     const config=stats(a.role);if(distance(a,target)<=config.range)attack(a,target,config);else move(a,target,2.6,dt);
    }
    if(sim.phase==='battle'&&sim.enemies.every(e=>e.hp<=0))end();
-   else if(sim.phase==='battle'&&p.hp<=0&&sim.buildings.filter(b=>!b.protected).every(b=>b.ruined)){end();sim.message='A vila perdeu a batalha. Aproxime-se das ruínas para reconstruir gratuitamente.';}
+   else if(sim.phase==='battle'&&p.hp<=0&&sim.buildings.filter(b=>!b.protected).every(b=>b.ruined)){end();sim.message='A vila perdeu a batalha. As construções destruídas foram perdidas.';}
   }else{
    if(sim.level>=3){sim.nextRaid-=dt;if(sim.nextRaid<=0)start();}
    if(sim.repair&&p.hp>0&&repairWith(p,sim.repair,dt))sim.repair=null;

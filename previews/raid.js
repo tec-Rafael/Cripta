@@ -40,9 +40,7 @@
   const drawables=[...sim.buildings.map(b=>({y:b.y+.7,draw:()=>{
    const model=getBuildingModel(b.model),img=b.model==='Tower'?images.tower:b.color==='Black'?images.houseBlack:images['building'+b.model+b.color];
    if(!b.ruined||sim.clock<b.collapseUntil)ctx.drawImage(img,b.x*32,(b.y+1)*32-model.height/2,model.width/2,model.height/2);
-   else{ctx.fillStyle='#594938';ctx.fillRect(b.x*32,b.y*32,b.width*32,23);for(let i=0;i<b.width;i++)ctx.drawImage(images.rock,b.x*32+i*28,b.y*32-12,48,48);ctx.fillStyle='#fff1c8';ctx.font='11px Georgia';ctx.textAlign='center';ctx.fillText('Reconstruir', (b.x+b.width/2)*32,b.y*32+33);}
    if(b.fire>0&&!b.ruined)for(let i=0;i<b.width;i++){sprite(images.fire,b.x+i+.5,b.y+.3,Math.floor(sim.clock*10+i*2),.7);sprite(images.fire,b.x+i+.5,b.y-1.1,Math.floor(sim.clock*10+i*2+3),.65);}
-   if(!b.protected){ctx.fillStyle='#402d28';ctx.fillRect(b.x*32,b.y*32+25,b.width*32,4);ctx.fillStyle='#89b76e';ctx.fillRect(b.x*32,b.y*32+25,b.width*32*b.hp/b.maxHp,4);}
   }})),...[sim.player,...sim.allies,...sim.enemies].map(a=>({y:a.y,draw:()=>actor(a)}))];
   drawables.sort((a,b)=>a.y-b.y).forEach(item=>item.draw());
   for(const s of sim.shots){
@@ -61,10 +59,10 @@
   }
  }
  $('start').onclick=()=>sim.start();$('finish').onclick=()=>{if(['arrival','battle'].includes(sim.phase))sim.end();};$('reset').onclick=reset;$('level').onchange=reset;
- $('ruins').onclick=()=>{sim.end();sim.destroy(sim.buildings.find(b=>b.model==='House3'));sim.message='Armazém destruído, estoque zerado. Aproxime-se e clique nas ruínas para reconstruir com o seu personagem.';};
+ $('ruins').onclick=()=>{sim.end();sim.destroy(sim.buildings.find(b=>b.model==='House3'));sim.message='Armazém destruído, estoque zerado. A construção explodiu e foi removida, sem possibilidade de reconstrução.';};
  $('confirm').onclick=()=>{sim.orderRepair(repairTarget);$('repair').close();};$('cancel').onclick=()=>$('repair').close();
  window.addEventListener('keydown',e=>{if(e.target.matches('select,button')||$('repair').open)return;if(['KeyW','KeyA','KeyS','KeyD','KeyJ'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='KeyJ')sim.playerAttack();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();touch={x:0,y:0};});
- canvas.onclick=e=>{const p=screenPoint(e),b=[...sim.buildings].sort((a,b)=>b.y-a.y).find(b=>p.x>=b.x&&p.x<=b.x+b.width&&p.y>=b.y-(getBuildingModel(b.model).height/64-1)&&p.y<=b.y+1);
+ canvas.onclick=e=>{const p=screenPoint(e),b=[...sim.buildings].sort((a,b)=>b.y-a.y).find(b=>!b.ruined&&p.x>=b.x&&p.x<=b.x+b.width&&p.y>=b.y-(getBuildingModel(b.model).height/64-1)&&p.y<=b.y+1);
   if(b){const action=sim.interact(b);if(action==='repair'){repairTarget=b;keys.clear();touch={x:0,y:0};$('repair').showModal();}if(action==='far')sim.message='Aproxime-se da construção para interagir.';if(action==='unavailable')sim.message='Esta construção não permite troca de classe.';return;}
   sim.playerAttack(sim.enemies.filter(a=>a.hp>0&&Math.hypot(a.x-p.x,a.y-p.y)<1.5).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]);
  };
