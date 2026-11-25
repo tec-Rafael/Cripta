@@ -20,7 +20,7 @@ function createRaidPreview(level=3,random=Math.random){
  function assign(actor,role){actor.role=role;const s=stats(role);actor.hp=s.hp;actor.maxHp=s.hp;}
  for(const [model,color,x,y,protectedSite] of layouts){
   const b={id:sim.buildings.length,model,color,x,y,width:widths[model],protected:protectedSite,hp:60,maxHp:60,fire:0,ruined:false,stock:model==='House3'?{wood:20,stone:20,gold:20,coins:20}:null};sim.buildings.push(b);
-  if(!protectedSite){const a={x:x+b.width/2,y:y+1.3,role:roles[model],color,home:b,hp:1,facing:1,cooldown:0,attack:0,moving:false,dead:false};assign(a,a.role);sim.allies.push(a);b.resident=a;}
+  if(!protectedSite&&model!=='House3'){const a={x:x+b.width/2,y:y+1.3,role:roles[model],color,home:b,hp:1,facing:1,cooldown:0,attack:0,moving:false,dead:false};assign(a,a.role);sim.allies.push(a);b.resident=a;}
  }
  const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
  const base=b=>({x:b.x+b.width/2,y:b.y+.5});
@@ -64,7 +64,7 @@ function createRaidPreview(level=3,random=Math.random){
  function start(){
   if(sim.level<3||['arrival','battle'].includes(sim.phase))return false;
   sim.phase='arrival';sim.enemies=[];sim.boats=[];sim.repair=null;sim.message='Barcos inimigos se aproximando!';
-  const count=Math.min(24,3+sim.level+Math.floor(random()*3));
+  const count=Math.min(30,5+sim.level*2+Math.floor(random()*4));
   // Pick only coast sites with three clear landing positions; keep boats separated.
   const coast=[];
   // Hull extents in rendered pixels (79x64 sprite, anchor -40,-35).
@@ -90,7 +90,7 @@ function createRaidPreview(level=3,random=Math.random){
   previousDocks=sim.boats.map(boat=>({...boat.dock}));
   return true;
  }
- function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];effect('dust',sim.player);assign(sim.player,'pawn');sim.player.dead=false;sim.player.path=[];sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Os camponeses sobreviventes vão reconstruir.';}
+ function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];effect('dust',sim.player);assign(sim.player,'pawn');sim.player.dead=false;sim.player.path=[];sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Clique nas construções danificadas para reconstruí-las.';}
  function needsRepair(b){return !b.protected&&(b.hp<b.maxHp||b.resident?.dead);}
  function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;b.underAttack=0;b.lastHit=null;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.hidden=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}effect('dust',base(b));}
  function repairWith(actor,b,dt){
@@ -130,10 +130,10 @@ function createRaidPreview(level=3,random=Math.random){
     boat.dockTime+=dt;
     if(boat.unloaded<boat.passengers&&boat.dockTime>=.15+boat.unloaded*.7){
      const i=boat.unloaded++,yellow=boat.roles[i]==='yellow',config=enemyTypes[yellow?'yellowGnome':'gnome'];
-     const hp=Math.round(config.hp*(1+.1*(sim.level-1)));
+     const hp=Math.round(config.hp*(1+.15*(sim.level-1)));
      const land={x:boat.dock.landX+boat.dock.tx*(i-1)*.45,y:boat.dock.landY+boat.dock.ty*(i-1)*.45};
      effect('dust',{x:boat.x+(i-1)*.45,y:boat.y-.15});effect('dust',land);
-     sim.enemies.push({...land,hidden:true,landing:{time:0},role:yellow?'yellow':'gnome',hp,maxHp:hp,damage:Math.round(config.damage*(1+.06*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
+     sim.enemies.push({...land,hidden:true,landing:{time:0},role:yellow?'yellow':'gnome',hp,maxHp:hp,damage:Math.round(config.damage*(1+.09*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
     }
     boat.arrived=boat.unloaded===boat.passengers;
    }
@@ -170,11 +170,7 @@ function createRaidPreview(level=3,random=Math.random){
   }else{
    if(sim.level>=3){sim.nextRaid-=dt;if(sim.nextRaid<=0)start();}
    if(sim.repair&&p.hp>0&&repairWith(p,sim.repair,dt))sim.repair=null;
-   const claimed=new Set(sim.repair?[sim.repair]:[]);
-   for(const worker of sim.allies.filter(a=>a.hp>0&&a.role==='pawn')){
-    let target=worker.repairTarget;if(!target||!needsRepair(target)||claimed.has(target))target=sim.buildings.find(b=>needsRepair(b)&&!claimed.has(b));
-    worker.repairTarget=target;if(target){claimed.add(target);if(repairWith(worker,target,dt))worker.repairTarget=null;}
-   }
+
   }
   for(const actor of [sim.player,...sim.allies,...sim.enemies]){
    const animation=actor.attack>0?'attack':actor.moving?'run':'idle';

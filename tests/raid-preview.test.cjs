@@ -2,20 +2,20 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 function setup(level=3){const c=vm.createContext({});for(const file of ['src/world/encounter.js','previews/raid-state.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);return c.createRaidPreview(level,()=>.5);}
 test('raids start at level three, arrive by boat and scale with level',()=>{
  const low=setup(2);assert.equal(low.start(),false);assert.equal(low.nextRaid,900);
- const s=setup();assert.equal(s.allies.length,6);assert.equal(s.start(),true);assert.ok(s.boats.length>0);
+ const s=setup();assert.equal(s.allies.length,5);assert.equal(s.start(),true);assert.ok(s.boats.length>0);
  for(let i=0;i<200;i++)s.tick(.05);
  assert.equal(s.phase,'battle');assert.ok(s.enemies.some(e=>e.role==='yellow'));assert.ok(s.enemies.every(e=>e.role!=='bear'));
  const high=setup(8);high.start();assert.ok(high.boats.reduce((n,b)=>n+b.passengers,0)>s.enemies.length);
 });
-test('protected sites cannot be destroyed; warehouse loses stock and resident; manual repair restores resident',()=>{
+test('protected sites cannot be destroyed; warehouse loses stock, has no resident and supports manual repair',()=>{
  const s=setup();for(const b of s.buildings.filter(b=>b.protected)){assert.equal(s.destroy(b),false);assert.equal(b.hp,b.maxHp);}
- const w=s.buildings.find(b=>b.stock);s.destroy(w);assert.ok(Object.values(w.stock).every(n=>n===0));assert.equal(w.resident.dead,true);
+ const w=s.buildings.find(b=>b.stock);s.destroy(w);assert.ok(Object.values(w.stock).every(n=>n===0));assert.equal(w.resident,undefined);
  // Test manual reconstruction when there are no surviving villagers to help.
  for(const a of s.allies){a.hp=0;a.dead=true;}
  s.player.x=w.x+w.width/2;s.player.y=w.y+1.3;
  assert.equal(s.interact(w),'repair');assert.equal(s.orderRepair(w),true);
  for(let i=0;i<140;i++)s.tick(.05);
- assert.equal(w.ruined,false);assert.equal(w.resident.dead,false);assert.equal(w.hp,w.maxHp);assert.ok(Object.values(w.stock).every(n=>n===0));
+ assert.equal(w.ruined,false);assert.equal(w.resident,undefined);assert.equal(w.hp,w.maxHp);assert.ok(Object.values(w.stock).every(n=>n===0));
 });
 test('class switching uses dust, monastic defenders cause damage, end returns player to Pawn',()=>{
  const s=setup();s.start();const b=s.buildings.find(b=>b.model==='Monastery');s.player.x=b.x+1.5;s.player.y=b.y+1.3;
@@ -24,9 +24,12 @@ test('class switching uses dust, monastic defenders cause damage, end returns pl
  s.playerAttack(s.enemies[0]);for(let i=0;i<18;i++)s.tick(.05);assert.ok(s.enemies[0].hp<50);
  s.end();assert.equal(s.player.role,'pawn');assert.ok(s.nextRaid>=600&&s.nextRaid<=1200);
 });
-test('surviving villagers rebuild automatically after the raid',()=>{
+test('only the player can rebuild after the raid',()=>{
  const s=setup(),b=s.buildings.find(b=>b.model==='Archery');s.destroy(b);s.end();
  const worker=s.allies.find(a=>a.role==='pawn'&&a.hp>0);worker.x=b.x+b.width/2;worker.y=b.y+1.3;
+ for(let i=0;i<150;i++)s.tick(.05);
+ assert.equal(b.ruined,true);assert.equal(b.resident.dead,true);
+ s.player.x=b.x+b.width/2;s.player.y=b.y+1.3;assert.equal(s.orderRepair(b),true);
  for(let i=0;i<150;i++)s.tick(.05);
  assert.equal(b.ruined,false);assert.equal(b.resident.dead,false);
 });
@@ -96,4 +99,10 @@ test('yellow sprite loops remain in bounds and release matches the firing frame'
  assert.equal(c.raidYellowFrame({attack:1.45,attackDuration:1.45},24),0);
  assert.equal(c.raidYellowFrame({attack:.799,attackDuration:1.45},24),9);
  assert.equal(c.raidYellowFrame({attack:.001,attackDuration:1.45},24),11);
+});
+
+test('encounters use random 10–20 minute delays, are level gated and have stronger waves',()=>{
+ const c=vm.createContext({});for(const file of ['src/world/encounter.js','previews/raid-state.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
+ const low=c.createRaidPreview(2,()=>0);low.nextRaid=.01;low.tick(.05);assert.equal(low.phase,'peace');
+ for(const roll of [0,.99]){const s=c.createRaidPreview(3,()=>roll);assert.equal(s.nextRaid,600+roll*600);s.nextRaid=.01;s.tick(.05);assert.equal(s.phase,'arrival');assert.ok(s.boats.reduce((n,b)=>n+b.passengers,0)>=11);s.end();assert.equal(s.nextRaid,600+roll*600);}
 });

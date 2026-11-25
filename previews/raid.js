@@ -61,7 +61,7 @@
   }
  }
  $('start').onclick=()=>sim.start();$('finish').onclick=()=>{if(['arrival','battle'].includes(sim.phase))sim.end();};$('reset').onclick=reset;$('level').onchange=reset;
- $('ruins').onclick=()=>{sim.end();sim.destroy(sim.buildings.find(b=>b.model==='House3'));sim.message='Armazém destruído, estoque zerado. Camponeses sobreviventes vão reconstruir; você também pode clicar nas ruínas.';};
+ $('ruins').onclick=()=>{sim.end();sim.destroy(sim.buildings.find(b=>b.model==='House3'));sim.message='Armazém destruído, estoque zerado. Aproxime-se e clique nas ruínas para reconstruir com o seu personagem.';};
  $('confirm').onclick=()=>{sim.orderRepair(repairTarget);$('repair').close();};$('cancel').onclick=()=>$('repair').close();
  window.addEventListener('keydown',e=>{if(e.target.matches('select,button')||$('repair').open)return;if(['KeyW','KeyA','KeyS','KeyD','KeyJ'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='KeyJ')sim.playerAttack();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();touch={x:0,y:0};});
  canvas.onclick=e=>{const p=screenPoint(e),b=[...sim.buildings].sort((a,b)=>b.y-a.y).find(b=>p.x>=b.x&&p.x<=b.x+b.width&&p.y>=b.y-(getBuildingModel(b.model).height/64-1)&&p.y<=b.y+1);

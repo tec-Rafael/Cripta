@@ -1,5 +1,5 @@
 /* Residents belong to completed buildings. Their ambient actions never spend resources. */
-const homeNpcRoles = {House1:'pawn',House2:'pawn',House3:'pawn',Monastery:'monk',Archery:'archer',Barracks:'lancer',Castle:'knight'};
+const homeNpcRoles = {House1:'pawn',House2:'pawn',Monastery:'monk',Archery:'archer',Barracks:'lancer',Castle:'knight'};
 
 function npcStepClear(map, actor, target) {
   const distance=Math.hypot(target.x-actor.x,target.y-actor.y);

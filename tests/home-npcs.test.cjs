@@ -23,8 +23,8 @@ test('one resident per completed building, matching class and color; demolition 
  map.decorations.pop();updateHomeNpcs(map,player,.05);globalThis.after=map.npcs.length;
  map.name='Aventura';updateHomeNpcs(map,player,.05);globalThis.away=map.npcs.length;
  `,c);
- assert.deepEqual(JSON.parse(JSON.stringify(c.result)),[['pawn','Blue'],['pawn','Red'],['pawn','Purple'],['monk','Yellow'],['archer','Blue'],['lancer','Red'],['knight','Purple']]);
- assert.equal(c.after,6);assert.equal(c.away,0);
+ assert.deepEqual(JSON.parse(JSON.stringify(c.result)),[['pawn','Blue'],['pawn','Red'],['monk','Yellow'],['archer','Blue'],['lancer','Red'],['knight','Purple']]);
+ assert.equal(c.after,5);assert.equal(c.away,0);
 });
 test('home residents move without crossing scenery or cliffs',()=>{
  const c=setup();
