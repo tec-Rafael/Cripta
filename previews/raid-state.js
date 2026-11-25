@@ -1,6 +1,7 @@
 /* Isolated raid simulation: no save APIs and no changes to the live home. */
 function createRaidPreview(level=3,random=Math.random){
  const roles={House1:'pawn',House3:'pawn',Monastery:'monk',Archery:'archer',Barracks:'lancer',Castle:'knight'};
+ let previousDocks=[];
  const sim={level,phase:'peace',clock:0,nextRaid:600+random()*600,boats:[],enemies:[],allies:[],effects:[],shots:[],message:'Explore o Lar. Clique em Iniciar ataque para testar.',buildings:[],player:{x:12,y:10,role:'pawn',color:'Black',hp:20,maxHp:20,facing:1,moving:false,attack:0,cooldown:0},repair:null};
  const layouts=[['House1','Black',11,7,true],['Tower','Black',6,5,true],['House1','Blue',9,13,false],['House3','Yellow',17,14,false],['Monastery','Blue',16,7,false],['Archery','Red',23,8,false],['Barracks','Purple',22,16,false],['Castle','Yellow',8,19,false]];
  const widths={House1:2,House3:2,Tower:2,Monastery:3,Archery:3,Barracks:3,Castle:5};
@@ -55,21 +56,27 @@ function createRaidPreview(level=3,random=Math.random){
   const count=Math.min(24,3+sim.level+Math.floor(random()*3));
   // Pick only coast sites with three clear landing positions; keep boats separated.
   const coast=[];
+  // Hull extents in rendered pixels (79x64 sprite, anchor -40,-35).
+  // Dock the wooden hull against the shore with a 2px overlap, not its center.
+  const contact={west:4-(34-2)/32,east:29+(37-2)/32,north:3-(20-2)/32,south:21+(30-2)/32};
   for(let y=4.5;y<=19.5;y+=1.5){
-   coast.push({side:'west',x:2.7,y,landX:4.7,landY:y,nx:-1,ny:0,tx:0,ty:1});
-   coast.push({side:'east',x:30.3,y,landX:28.2,landY:y,nx:1,ny:0,tx:0,ty:1});
+   coast.push({side:'west',x:contact.west,y,landX:4.7,landY:y,nx:-1,ny:0,tx:0,ty:1});
+   coast.push({side:'east',x:contact.east,y,landX:28.2,landY:y,nx:1,ny:0,tx:0,ty:1});
   }
   for(let x=5.5;x<=27;x+=1.5){
-   coast.push({side:'north',x,y:1.6,landX:x,landY:3.5,nx:0,ny:-1,tx:1,ty:0});
-   coast.push({side:'south',x,y:22.4,landX:x,landY:20.2,nx:0,ny:1,tx:1,ty:0});
+   coast.push({side:'north',x,y:contact.north,landX:x,landY:3.5,nx:0,ny:-1,tx:1,ty:0});
+   coast.push({side:'south',x,y:contact.south,landX:x,landY:20.2,nx:0,ny:1,tx:1,ty:0});
   }
   let candidates=coast.filter(site=>[-.45,0,.45].every(offset=>walkable(site.landX+site.tx*offset,site.landY+site.ty*offset)));
+  const fresh=candidates.filter(site=>previousDocks.every(old=>Math.hypot(site.x-old.x,site.y-old.y)>2));
+  if(fresh.length>=Math.ceil(count/3))candidates=fresh;
   for(let i=0;i<Math.ceil(count/3)&&candidates.length;i++){
    const dock=candidates[Math.floor(random()*candidates.length)],passengers=Math.min(3,count-i*3);
    const roles=Array.from({length:passengers},(_,j)=>sim.level>=3&&(j===1||random()<.25)?'yellow':'gnome');
    sim.boats.push({x:dock.x+dock.nx*(5+i*.5),y:dock.y+dock.ny*(5+i*.5),dock,roles,passengers,arrived:false,index:i,unloaded:0,dockTime:0});
    candidates=candidates.filter(site=>Math.hypot(site.x-dock.x,site.y-dock.y)>=3);
   }
+  previousDocks=sim.boats.map(boat=>({...boat.dock}));
   return true;
  }
  function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];effect('dust',sim.player);assign(sim.player,'pawn');sim.player.dead=false;sim.player.path=[];sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Os camponeses sobreviventes vão reconstruir.';}
@@ -108,8 +115,9 @@ function createRaidPreview(level=3,random=Math.random){
     const dx=boat.dock.x-boat.x,dy=boat.dock.y-boat.y,d=Math.hypot(dx,dy),step=Math.min(d,2.2*dt);
     if(d>.001){boat.x+=dx/d*step;boat.y+=dy/d*step;}
     if(d>step+.001)continue;
+    boat.x=boat.dock.x;boat.y=boat.dock.y;boat.docked=true;
     boat.dockTime+=dt;
-    if(boat.unloaded<boat.passengers&&boat.dockTime>=.4+boat.unloaded*.7){
+    if(boat.unloaded<boat.passengers&&boat.dockTime>=.15+boat.unloaded*.7){
      const i=boat.unloaded++,yellow=boat.roles[i]==='yellow',config=enemyTypes[yellow?'yellowGnome':'gnome'];
      const hp=Math.round(config.hp*(1+.1*(sim.level-1)));
      const land={x:boat.dock.landX+boat.dock.tx*(i-1)*.45,y:boat.dock.landY+boat.dock.ty*(i-1)*.45};

@@ -73,3 +73,18 @@ test('random coast arrivals cover all shores and avoid obstructed or overlapping
  }
  assert.equal(sides.size,4);
 });
+test('boats reach hull contact before unloading and next raid uses new landing points',()=>{
+ const s=setup();s.start();const firstSites=s.boats.map(b=>({...b.dock}));
+ for(const b of s.boats){const d=b.dock;
+  if(d.side==='west')assert.ok(d.x*32+34>=4*32);
+  if(d.side==='east')assert.ok(d.x*32-37<=29*32);
+  if(d.side==='north')assert.ok(d.y*32+20>=3*32);
+  if(d.side==='south')assert.ok(d.y*32-30<=21*32);
+ }
+ for(let i=0;i<180;i++){
+  s.tick(.05);
+  for(const b of s.boats)if(b.unloaded>0){assert.equal(b.docked,true);assert.ok(Math.hypot(b.x-b.dock.x,b.y-b.dock.y)<.001);}
+ }
+ s.end();s.start();
+ for(const b of s.boats)assert.ok(firstSites.every(old=>Math.hypot(b.dock.x-old.x,b.dock.y-old.y)>2));
+});
