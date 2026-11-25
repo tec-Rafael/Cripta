@@ -49,7 +49,7 @@
    if(s.time<(s.delay||0)||s.kind==='magic')continue;
    const t=Math.min(1,(s.time-(s.delay||0))/s.duration),px=s.x*32,py=s.y*32-20-Math.sin(t*Math.PI)*18;
    if(s.kind==='arrow'){ctx.save();ctx.translate(px,py);ctx.rotate(Math.atan2(s.target.y-s.fromY,s.target.x-s.fromX));ctx.drawImage(images.arrow,-16,-16,32,32);ctx.restore();}
-   else{ctx.fillStyle='#ae8752';ctx.strokeStyle='#493a32';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(px,py,4,3,0,0,Math.PI*2);ctx.fill();ctx.stroke();}
+   else{ctx.fillStyle='#615b43';ctx.strokeStyle='#26343d';ctx.lineWidth=1;ctx.beginPath();ctx.arc(px,s.y*32-6,3,0,Math.PI*2);ctx.fill();ctx.stroke();}
   }
   for(const e of sim.effects){const image=images[e.kind];sprite(image,e.x,e.y,Math.min(image.width/image.height-1,Math.floor(e.time/e.duration*(image.width/image.height))),e.kind==='explosion'?.65:1);}
  }

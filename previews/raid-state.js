@@ -2,11 +2,12 @@
 function raidYellowFrame(actor,frameCount,time=0){
  if(frameCount<1)return 0;
  if(actor.attack>0){
-  const elapsed=Math.max(0,(actor.attackDuration||.85)-actor.attack);
-  const frame=elapsed<.5?Math.floor(elapsed/.5*9):9+Math.min(2,Math.floor((elapsed-.5)/.35*3));
+  const config=enemyTypes.yellowGnome,preparation=config.windup+config.impact;
+  const elapsed=Math.max(0,(actor.attackDuration||preparation+config.rest)-actor.attack);
+  const frame=elapsed<preparation?Math.min(8,Math.floor(elapsed/preparation*9)):9+Math.min(2,Math.floor((elapsed-preparation)/config.rest*3));
   return Math.min(frameCount-1,frame);
  }
- return Math.floor((actor.animTime??time)*(actor.moving?12:8))%frameCount;
+ return Math.floor((actor.animTime??time)*10)%frameCount;
 }
 /* Isolated raid simulation: no save APIs and no changes to the live home. */
 function createRaidPreview(level=3,random=Math.random){
@@ -56,8 +57,8 @@ function createRaidPreview(level=3,random=Math.random){
  }
  function attack(actor,target,config){
   if(actor.cooldown>0||!target||target.hp<=0&&!target.model)return;
-  actor.cooldown=config.interval||1;actor.attackDuration=actor.role==='yellow'?.85:actor.role==='monk'?.8:.38;actor.attack=actor.attackDuration;actor.facing=Math.sign(target.x-actor.x)||actor.facing;
-  if(config.range>2)sim.shots.push({x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,target,damage:config.damage,time:0,delay:actor.role==='yellow'?.5:actor.role==='monk'?.35:.18,duration:.4,kind:actor.role==='monk'?'magic':actor.role==='yellow'?'acorn':'arrow'});
+  actor.cooldown=config.interval||1;actor.attackDuration=actor.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact+enemyTypes.yellowGnome.rest):actor.role==='monk'?.8:.38;actor.attack=actor.attackDuration;actor.facing=Math.sign(target.x-actor.x)||actor.facing;
+  if(config.range>2)sim.shots.push({x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,source:actor,target,damage:config.damage,time:0,delay:actor.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact):actor.role==='monk'?.35:.18,duration:.4,kind:actor.role==='monk'?'magic':actor.role==='yellow'?'acorn':'arrow'});
   else damage(target,config.damage);
  }
  function start(){
@@ -151,7 +152,7 @@ function createRaidPreview(level=3,random=Math.random){
     const buildings=sim.buildings.filter(b=>!b.protected&&!b.ruined).sort((a,b)=>distance(base(a),enemy)-distance(base(b),enemy));
     const target=fighters[0]||buildings[0]||(p.hp>0?p:null);if(!target)continue;
     const point=target.model?{x:target.x+target.width/2,y:target.y+1.1}:target;
-    if(distance(enemy,point)<=enemy.range+.1)attack(enemy,target,{damage:enemy.damage,range:enemy.range,interval:enemy.role==='yellow'?1.5:1});else move(enemy,point,enemy.speed,dt);
+    if(distance(enemy,point)<=enemy.range+.1)attack(enemy,target,{damage:enemy.damage,range:enemy.range,interval:enemy.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact+enemyTypes.yellowGnome.rest):1});else move(enemy,point,enemy.speed,dt);
    }
    for(const a of sim.allies.filter(a=>a.hp>0)){
     if(a.role==='pawn'){
@@ -179,7 +180,24 @@ function createRaidPreview(level=3,random=Math.random){
    const animation=actor.attack>0?'attack':actor.moving?'run':'idle';
    actor.animTime=animation===actor.animation?(actor.animTime||0)+dt:0;actor.animation=animation;
   }
-  sim.shots=sim.shots.filter(s=>{s.time+=dt;if(s.time<(s.delay||0))return true;const t=Math.min(1,(s.time-(s.delay||0))/s.duration);s.x=s.fromX+(s.target.x-s.fromX)*t;s.y=s.fromY+(s.target.y-s.fromY)*t;if(t>=1){if(s.kind==='magic')effect('monkEffect',s.target);damage(s.target,s.damage);return false;}return true;});
+  sim.shots=sim.shots.filter(s=>{
+   s.time+=dt;if(s.time<(s.delay||0))return true;
+   if(s.kind==='acorn'&&!s.launched){
+    if(s.source.hp<=0||s.target.hp<=0&&!s.target.model)return false;
+    const aim=s.target.model?base(s.target):{x:s.target.x,y:s.target.y};
+    if(distance(s.source,aim)>enemyTypes.yellowGnome.reach)return false;
+    s.fromX=s.source.x+s.source.facing*.4;s.fromY=s.source.y;s.aim=aim;
+    s.duration=Math.max(.12,Math.hypot(aim.x-s.fromX,aim.y-s.fromY)/8);s.launched=true;
+   }
+   const t=Math.min(1,(s.time-(s.delay||0))/s.duration),aim=s.aim||s.target;
+   s.x=s.fromX+(aim.x-s.fromX)*t;s.y=s.fromY+(aim.y-s.fromY)*t;
+   if(t>=1){
+    if(s.kind==='magic')effect('monkEffect',s.target);
+    const current=s.target.model?base(s.target):s.target;
+    if(s.kind!=='acorn'||distance(current,aim)<=enemyTypes.yellowGnome.radius)damage(s.target,s.damage);
+    return false;
+   }return true;
+  });
  }
  function playerAttack(target){if(!['arrival','battle'].includes(sim.phase)||sim.player.hp<=0||sim.player.role==='pawn')return;target=target||sim.enemies.filter(e=>e.hp>0&&!e.landing).sort((a,b)=>distance(a,sim.player)-distance(b,sim.player))[0];const config=stats(sim.player.role);if(target&&distance(target,sim.player)<=config.range)attack(sim.player,target,config);}
  return Object.assign(sim,{tick,start,end,interact,orderRepair,playerAttack,destroy,needsRepair,walkable});

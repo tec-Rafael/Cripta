@@ -89,11 +89,11 @@ test('boats reach hull contact before unloading and next raid uses new landing p
  for(const b of s.boats)assert.ok(firstSites.every(old=>Math.hypot(b.dock.x-old.x,b.dock.y-old.y)>2));
 });
 test('yellow sprite loops remain in bounds and release matches the firing frame',()=>{
- const c=vm.createContext({});vm.runInContext(fs.readFileSync('previews/raid-state.js','utf8'),c);
+ const c=vm.createContext({});vm.runInContext(fs.readFileSync('src/world/encounter.js','utf8'),c);vm.runInContext(fs.readFileSync('previews/raid-state.js','utf8'),c);
  for(const moving of [false,true])for(const time of [0,1,3,30,600,3600]){
   const frame=c.raidYellowFrame({moving,animTime:time},24);assert.ok(frame>=0&&frame<24);
  }
- assert.equal(c.raidYellowFrame({attack:.85,attackDuration:.85},24),0);
- assert.equal(c.raidYellowFrame({attack:.35,attackDuration:.85},24),9);
- assert.equal(c.raidYellowFrame({attack:.001,attackDuration:.85},24),11);
+ assert.equal(c.raidYellowFrame({attack:1.45,attackDuration:1.45},24),0);
+ assert.equal(c.raidYellowFrame({attack:.799,attackDuration:1.45},24),9);
+ assert.equal(c.raidYellowFrame({attack:.001,attackDuration:1.45},24),11);
 });
