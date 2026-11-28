@@ -87,7 +87,8 @@ el('home-level-toggle').addEventListener('click',()=>{
   el('vitals').setAttribute('data-show-level',String(expanded));
 });
 function syncBattle(){
-  const e=map.encounter;
+  const r=map.raid?.active?map.raid.sim:null;
+  const e=map.encounter||(r?{id:r.player.role,hp:r.player.hp,stats:{hp:r.player.maxHp},enemies:r.enemies.map(e=>({...e,kind:e.role==='yellow'?'yellowGnome':e.role}))}:null);
   el('life').hidden=!e;
   el('vitals').setAttribute('data-world',e?'adventure':'home');
   const progress=progression.state;
@@ -172,6 +173,7 @@ canvas.addEventListener('pointerup',event=>{
     }
     return;
   }
+  if(map.raid?.interact(canvas,event))return;
   if(adventure.interact(map,canvas,event))return;
   if(!canFight()||!canvas.worldToScreen)return;
   const rect=canvas.getBoundingClientRect();
@@ -187,13 +189,14 @@ canvas.addEventListener('pointerup',event=>{
     attackSelected();
   }else if(!['archer','monk'].includes(map.encounter.id))attackSelected();
 });
-el('guard').onpointerdown=e=>{if(canFight()&&map.encounter.id==='knight'){el('guard').setPointerCapture(e.pointerId);map.encounter.setGuard(true);}};
-function releaseGuard(){map?.encounter?.setGuard(false);}
+el('guard').onpointerdown=e=>{if(map?.raid?.active){el('guard').setPointerCapture(e.pointerId);map.raid.guard(true);return;}if(canFight()&&map.encounter.id==='knight'){el('guard').setPointerCapture(e.pointerId);map.encounter.setGuard(true);}};
+function releaseGuard(){map?.raid?.guard(false);map?.encounter?.setGuard(false);}
 el('guard').onlostpointercapture=releaseGuard;
 el('guard').onpointerup=releaseGuard;
 el('guard').onpointercancel=releaseGuard;
 window.addEventListener('blur',releaseGuard);
 window.addEventListener('keydown',e=>{
+  if(map?.raid?.active&&!document.querySelector('dialog[open]')){if(e.code==='KeyJ')map.raid.attack();if(e.code==='Space'){e.preventDefault();map.raid.guard(true);}return;}
   if(!canFight()||e.ctrlKey||e.altKey||e.metaKey)return;
   if(e.code==='KeyJ')attackSelected();
   if(e.code==='Space'&&map.encounter.id==='knight'){e.preventDefault();map.encounter.setGuard(true);}
@@ -215,6 +218,7 @@ function changeWorld(next) {
   if(map.encounter)forceBossTest=false;
   homeConstruction.attach(map);
   homeInventory.attach(map);
+  if(map.name==='Lar'&&!map.raid)map.raid=createHomeRaid(map,pawn,{level:()=>progression.state.level,construction:homeConstruction,warehouse,inventory:homeInventory,notify:notifyBattle});
   el('battle-notice').hidden=true;syncBattle();
   iteration++;
   document.querySelector('#announcement').textContent = `${map.name}. Cenário de ${SIZE} por ${SIZE} casas.`;
@@ -265,12 +269,13 @@ function render(time) {
   requestAnimationFrame(render);
   if (!map || time - previousFrame < 1000 / 40) return;
   const dt = Math.min(.05, (time - previousFrame) / 1000);
-  if (!adventure.paused && !el('preferences').open && !el('game-over').open && !homeConstruction.opened && !warehouse.opened) {
+  if (!document.hidden && !document.querySelector('#raid-repair[open]') && !adventure.paused && !el('preferences').open && !el('game-over').open && !homeConstruction.opened && !warehouse.opened) {
     homeConstruction.update(dt);
     homeInventory.update(dt);
-    if(map.encounter?.hp!==0)pawn.update(map, dt);
+    if(map.encounter?.hp!==0&&!map.raid?.blocksMovement)pawn.update(map, dt);
     moveSheep(map, pawn, dt);
-    updateHomeNpcs(map, pawn, dt);
+    if(!map.raid?.active)updateHomeNpcs(map, pawn, dt);
+    if(map.name==='Lar'){map.raid?.update(dt);syncBattle();}
     if(map.encounter){
       const e=map.encounter, hp=e.hp, count=e.enemies.length;
       e.update(dt);
@@ -283,6 +288,7 @@ function render(time) {
     }
   }
   if(document.querySelector('dialog[open]'))homeInventory.stop();
+  el('raid-alert').hidden=!map.raid?.active;
   previousFrame = time;
   el('cancel-construction').hidden=!homeConstruction.job||map.name!=='Lar';
   drawScene(map, pawn, time);
@@ -295,6 +301,7 @@ function render(time) {
   canvas.classList.toggle('building-unavailable',Boolean(!buildingReady&&hoverPointer&&adventure.clickableBuilding(map,canvas,hoverPointer,false)));
 }
 
+el('test-home-raid').onclick=()=>{el('preferences').close();if(map.name!=='Lar'){notifyBattle('Volte ao Lar para testar uma invasão.');return;}if(progression.state.level<3){notifyBattle('As invasões começam no nível 3.');return;}map.raid?.start();};
 async function start() {
   try {
     drawScene = createScene(canvas, await loadImages(), {get matches(){return reducedMotion.matches||el('quiet-world').checked;}});

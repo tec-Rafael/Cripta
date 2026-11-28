@@ -17,6 +17,8 @@ async function loadImages() {
     stoneDepositLarge:'../ui/stone-deposit-large.png',
     pawnChop:'Units/Black Units/Pawn/Pawn_Interact Axe.png',
     wood:'Terrain/Resources/Wood/Wood Resource/Wood Resource.png',
+    raidBoat:'../references/3bn0bs/separated/boat-empty.png',
+    raidFire:'Particle FX/Fire_01.png',raidExplosion:'Particle FX/Explosion_01.png',
     dust:'Particle FX/Dust_01.png',
     coin:'../ui/gold-coin.png',
     gnomePortrait:'../gnome/reference-extract/Badge.png',
@@ -76,6 +78,7 @@ async function loadImages() {
       for (const action of ['Idle','Run']) sources['npc'+color+role+action]='Units/'+color+' Units/'+folder+action+'.png';
     }
   }
+  for(const color of ['Blue','Red','Purple','Yellow'])for(const [role,path] of Object.entries({pawn:'Pawn/Pawn_Interact Hammer',knight:'Warrior/Warrior_Attack1',archer:'Archer/Archer_Shoot',lancer:'Lancer/Lancer_Right_Attack',monk:'Monk/Heal'}))sources['raid'+color+role]='Units/'+color+' Units/'+path+'.png';
   await Promise.all(Object.entries(sources).map(([key, path]) => new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => { images[key] = image; resolve(); };

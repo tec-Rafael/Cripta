@@ -54,7 +54,7 @@ function* npcChooseRoute(map, npc) {
 
 function updateHomeNpcs(map, player, dt) {
   if(map.name!=='Lar'){map.npcs=[];return;}
-  const houses=map.decorations.filter(item=>item.kind==='house'&&(item.color||'Black')!=='Black'&&!item.removed&&homeNpcRoles[item.model||'House1']);
+  const houses=map.decorations.filter(item=>item.kind==='house'&&(item.color||'Black')!=='Black'&&!item.removed&&!item.raidResidentDead&&homeNpcRoles[item.model||'House1']);
   map.npcs=(map.npcs||[]).filter(npc=>houses.includes(npc.home));
   for(const house of houses) {
     if(map.npcs.some(npc=>npc.home===house))continue;

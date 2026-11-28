@@ -26,11 +26,14 @@
   <script src="src/player/progression.js" defer></script>
   <link rel="stylesheet" href="styles/warehouse.css">
   <script src="src/ui/warehouse.js" defer></script>
+  <script src="src/world/raid-simulation.js" defer></script>
+  <script src="src/world/home-raid.js" defer></script>
   <script src="src/main.js" defer></script>
 </head>
 <body>
   <main>
     <canvas id="world" width="1088" height="1088" aria-label="Cenário de 50 por 50 casas. Use WASD ou o controle de toque para explorar. O personagem corre automaticamente ao se mover."></canvas>
+    <div id="raid-alert" hidden role="status">ATAQUE</div>
     <div id="loading" role="status">Preparando o cenário…</div>
     <div id="character-banner" role="status" hidden>
       <img alt=""><span></span>
@@ -67,6 +70,7 @@
       <section class="adventure-panel">
       <label><input type="checkbox" id="quiet-world"> Reduzir animações do cenário</label>
       <button id="controls-toggle" type="button" aria-expanded="false" aria-controls="controls-help">Controles</button>
+      <button id="test-home-raid" type="button" class="wood-action">Testar invasão</button>
       <section id="controls-help" aria-label="Controles do jogo" hidden>
         <h3>No computador</h3>
         <ul>
@@ -136,6 +140,7 @@
       </section>
     </dialog>
   </main>
+<dialog id="raid-repair"><h2>Reparar construção?</h2><section class="adventure-panel"><button id="raid-repair-confirm" class="wood-action">Reparar</button><button class="icon-button" onclick="this.closest('dialog').close()" aria-label="Cancelar"><img src="assets/tiny-swords/UI Elements/UI Elements/Icons/Icon_09.png" alt=""></button></section></dialog>
 <dialog id="warehouse-dialog" aria-labelledby="wh-title"><section class="table"><div class="frame" aria-hidden="true"><i class="tl"></i><i class="top"></i><i class="tr"></i><i class="left"></i><i class="right"></i><i class="bl"></i><i class="bottom"></i><i class="br"></i></div>
 <button id="wh-close" class="close" aria-label="Fechar armazém"><img src="assets/tiny-swords/UI Elements/UI Elements/Icons/Icon_09.png" alt=""></button>
 <h1 class="ribbon" id="wh-title">Armazém</h1><p class="capacity">20 unidades por espaço</p><div id="wh-slots" class="slots" aria-label="Materiais armazenados"></div>

@@ -7,7 +7,7 @@ function createWarehouseStorage(storage=localStorage){
  const id=house=>'House3:'+house.x+','+house.y;
  function get(house){return stores[id(house)]??={wood:0,stone:0,gold:0,coins:0};}
  function save(){try{storage.setItem(key,JSON.stringify(stores));}catch{}}
- return {get,hasItems:house=>Object.values(get(house)).some(n=>n>0),transfer(house,kind,direction,amount,inventory,wallet){
+ return {get,clear(house){for(const kind of kinds)get(house)[kind]=0;save();},hasItems:house=>Object.values(get(house)).some(n=>n>0),transfer(house,kind,direction,amount,inventory,wallet){
   if(!kinds.includes(kind)||!['deposit','withdraw'].includes(direction)||!Number.isSafeInteger(amount)||amount<1||amount>20)return false;
   const stock=get(house),carried=kind==='coins'?wallet.coins:inventory.resources[kind];
   if(direction==='deposit'&&(carried<amount||stock[kind]+amount>20)||direction==='withdraw'&&stock[kind]<amount)return false;
@@ -49,5 +49,5 @@ function createWarehouse(inventory,pawn,wallet){
  };
  $('less').onclick=()=>{quantity=Math.max(1,quantity-1);render();};$('more').onclick=()=>{quantity=Math.min(20,quantity+1);render();};
  $('close').onclick=()=>panel.close();
- return {get opened(){return panel.open;},hasItems:storage.hasItems,open(building){house=building;quantity=1;selected='wood';inventory.stop();pawn.pause();render();if(!panel.open)panel.showModal();}};
+ return {clear:storage.clear,get opened(){return panel.open;},hasItems:storage.hasItems,open(building){house=building;quantity=1;selected='wood';inventory.stop();pawn.pause();render();if(!panel.open)panel.showModal();}};
 }
