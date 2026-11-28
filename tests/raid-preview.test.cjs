@@ -139,3 +139,12 @@ test('player death returns a living Pawn at home and allows another combat class
  assert.ok(s.effects.some(e=>e.kind==='dust'&&e.x===s.player.x));
  s.player.x=church.x+1.5;s.player.y=church.y+1.3;assert.equal(s.interact(church),'changed');assert.equal(s.player.role,'monk');assert.ok(s.player.hp>0);
 });
+
+test('victory resets every combat class to idle Pawn with Dust',()=>{
+ for(const role of ['knight','lancer','archer','monk']){
+  const s=setup();s.phase='battle';Object.assign(s.player,{role,attack:.5,attackDuration:.8,cooldown:1,animation:'attack',animTime:.3});
+  s.enemies=[{role:'gnome',hp:0,x:5,y:5}];s.tick(.05);
+  assert.equal(s.phase,'repair');assert.equal(s.player.role,'pawn');assert.equal(s.player.attack,0);assert.equal(s.player.cooldown,0);assert.equal(s.player.animation,'idle');assert.equal(s.player.hp,20);
+  assert.ok(s.effects.some(e=>e.kind==='dust'&&e.x===s.player.x&&e.y===s.player.y));
+ }
+});
