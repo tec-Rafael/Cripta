@@ -112,15 +112,31 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   const fireNodes=[];
   for(const b of fires)for(let i=0;i<b.width;i++)fireNodes.push(node({x:b.x+i+.5,y:b.y+1},(ctx,img,m,t)=>{const sh=img.raidFire;ctx.drawImage(sh,Math.floor(visualClock*10+i)%8*64,0,64,64,m+(b.x+i)*t,m+(b.y-1)*t,64,128);}));
   if(!sim)return fireNodes;
-  const result=(active()||sim.repair?[sim.player,...sim.allies,...sim.enemies]:[]).filter(a=>a.hp>0&&!a.hidden).map(a=>node(a,(ctx,img,m,t)=>drawActor(ctx,img,a,m,t)));
+  const result=(active()?[sim.player,...sim.allies,...sim.enemies]:sim.repair?[sim.player]:[]).filter(a=>a.hp>0&&!a.hidden).map(a=>node(a,(ctx,img,m,t)=>drawActor(ctx,img,a,m,t)));
   for(const boat of sim.boats)if(!(boat.escapeDistance>=7))result.push({...node(boat,(ctx,img,m,t)=>{
    ctx.drawImage(img.raidBoat,Math.floor(sim.clock*10)%24*158,0,158,128,m+boat.x*t-80,m+boat.y*t-70,158,128);
    const riders=sim.phase==='retreat'?boat.returned||[]:boat.arrived?[]:boat.roles.slice(boat.unloaded);
    riders.forEach((role,i)=>{ctx.save();const x=m+boat.x*t+(i-1)*28,y=m+boat.y*t-10;ctx.translate(x,y);ctx.scale(.65,.65);drawActor(ctx,img,{role,hp:1,x:0,y:0,facing:1},0,0);ctx.restore();});
   }),kind:'raidBoat'});
   result.push(...fireNodes);
-  for(const e of sim.effects)result.push({...node(e,(ctx,img,m,t)=>{const sh=img[e.kind==='explosion'?'raidExplosion':e.kind],size=sh.height,frame=Math.min(sh.width/size-1,Math.floor(e.time/e.duration*(sh.width/size))),scale=e.water?1:e.kind==='monkEffect'?.375:e.kind==='explosion'?.65:1;ctx.drawImage(sh,frame*size,0,size,size,m+e.x*t-size*scale/2,m+e.y*t-size*scale,size*scale,size*scale);}),kind:e.water?'raidBoat':'raidActor'});
-  for(const shot of sim.shots)if(shot.time>=shot.delay&&shot.kind!=='magic')result.push(node(shot,(ctx,img,m,t)=>{if(shot.kind==='arrow')ctx.drawImage(img.arrow,m+shot.x*t-16,m+shot.y*t-35,32,32);else{ctx.fillStyle='#615b43';ctx.beginPath();ctx.arc(m+shot.x*t,m+shot.y*t-12,6,0,Math.PI*2);ctx.fill();}}));
+  for(const e of sim.effects){
+   const at=e.kind==='monkEffect'&&e.target?e.target:e;
+   result.push({...node(at,(ctx,img,m,t)=>{
+    const sh=img[e.kind==='explosion'?'raidExplosion':e.kind],size=sh.height,frame=Math.max(0,Math.min(sh.width/size-1,Math.floor(e.time/e.duration*(sh.width/size))));
+    const scale=e.water?1:e.kind==='monkEffect'?.375:e.kind==='explosion'?.65:1;
+    const lift=e.water||map.heights[Math.floor(at.y)]?.[Math.floor(at.x)]===undefined?0:mountainHeight(map,Math.floor(at.x),Math.floor(at.y),at.x-Math.floor(at.x));
+    ctx.drawImage(sh,frame*size,0,size,size,m+at.x*t-size*scale/2,m+(at.y-lift)*t-size*scale,size*scale,size*scale);
+   }),kind:e.water?'raidBoat':'raidActor'});
+  }
+  for(const shot of sim.shots)if(shot.time>=shot.delay&&shot.kind!=='magic')result.push(node(shot,(ctx,img,m,t)=>{
+   const progress=Math.max(0,Math.min(1,(shot.time-shot.delay)/shot.duration));
+   const lift=map.heights[Math.floor(shot.y)]?.[Math.floor(shot.x)]===undefined?0:mountainHeight(map,Math.floor(shot.x),Math.floor(shot.y),shot.x-Math.floor(shot.x));
+   if(shot.kind==='arrow'){
+    const aim=shot.aim||shot.target,arc=4*progress*(1-progress)*100;
+    ctx.save();ctx.translate(m+shot.x*t,m+(shot.y-lift)*t-arc);
+    ctx.rotate(Math.atan2((aim.y-shot.fromY)*t-400*(1-2*progress),(aim.x-shot.fromX)*t));ctx.drawImage(img.arrow,-32,-32,64,64);ctx.restore();
+   }else{ctx.fillStyle='#615b43';ctx.beginPath();ctx.arc(m+shot.x*t,m+(shot.y-lift)*t-12,6,0,Math.PI*2);ctx.fill();}
+  }));
   return result;
  }
  return {start,update,interact,nodes,get preparing(){return !!preparing;},get active(){return active();},get sim(){return sim;},get repairing(){return !!sim?.repair;},get blocksMovement(){return !!sim?.repair||active()&&sim.player.attack>0&&['knight','lancer'].includes(sim.player.role);},attack:()=>sim?.playerAttack(),guard:value=>{if(sim)sim.player.guarding=value;}};
