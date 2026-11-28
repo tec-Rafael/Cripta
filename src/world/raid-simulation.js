@@ -45,7 +45,11 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   let best=start;
   for(let i=0;i<queue.length;i++){
    const p=queue[i];if(distance(p,target)<distance(best,target))best=p;if(distance(p,target)<.8){best=p;break;}
-   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n={x:p.x+dx,y:p.y+dy};if(parents.has(key(n))||occupied?.has(key(n))||!walkable(n.x,n.y)||!walkable(p.x+dx*.5,p.y+dy*.5)||(options.stepClear&&!options.stepClear(p,n)))continue;parents.set(key(n),p);queue.push(n);}
+   const neighbors=options.neighbors?options.neighbors(p):[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:p.x+dx,y:p.y+dy}));
+   for(const n of neighbors){if(parents.has(key(n))||occupied?.has(key(n)))continue;
+    if(!options.neighbors&&(!walkable(n.x,n.y)||!walkable((p.x+n.x)/2,(p.y+n.y)/2)||(options.stepClear&&!options.stepClear(p,n))))continue;
+    parents.set(key(n),p);queue.push(n);
+   }
   }
   const out=[];for(let p=best;p&&key(p)!==key(start);p=parents.get(key(p)))out.unshift(p);return out;
  }
@@ -153,7 +157,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   if(distance(actor,goal)>.8){move(actor,goal,3.8,dt);return false;}
   actor.working=true;actor.facing=1;b.repairTime=(b.repairTime||0)+dt;
   if(Math.floor(b.repairTime*3)!==Math.floor((b.repairTime-dt)*3))effect('dust',goal);
-  if(b.repairTime>=6){restore(b);b.repairTime=0;return true;}return false;
+  if(b.repairTime>=6){restore(b);b.repairTime=0;actor.working=false;actor.moving=false;actor.path=[];return true;}return false;
  }
  function interact(b){
   if(sim.phase==='retreat')return 'unavailable';
@@ -167,7 +171,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   }
   return needsRepair(b)?'repair':'intact';
  }
- function orderRepair(b){if(['battle','arrival','retreat'].includes(sim.phase)||!needsRepair(b))return false;sim.repair=b;return true;}
+ function orderRepair(b){if(['battle','arrival','retreat'].includes(sim.phase)||!needsRepair(b))return false;if(sim.repair!==b){b.repairTime=0;sim.player.path=[];sim.player.repath=0;}sim.repair=b;return true;}
  function tick(dt,input={x:0,y:0}){
   sim.clock+=dt;
   for(const b of sim.buildings){

@@ -24,6 +24,11 @@ function visible(map,a,b) {
 // Build only the component connected to the house. Test solid props along
 // each edge once; moving sheep are checked again during actual movement.
 function encounterRoutes(map) {
+  const task=encounterRoutesIncremental(map);let result;
+  do{result=task.next();}while(!result.done);
+  return result.value;
+}
+function* encounterRoutesIncremental(map) {
   const size=map.land.length, key=(x,y)=>Math.floor(y)*size+Math.floor(x);
   const point=k=>({x:k%size+.5,y:Math.floor(k/size)+.5});
   const graph=new Map(), root=key(map.spawn.x,map.spawn.y), queue=[root];
@@ -39,6 +44,7 @@ function encounterRoutes(map) {
   }
   graph.set(root,[]);
   for(let i=0;i<queue.length;i++){
+    if(i%12===0)yield;
     const k=queue[i], a=point(k);
     staticMap.decorations=byCell.get(k)||[];
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {

@@ -13,11 +13,23 @@ test('real home map supports coastal raids, class switching, destruction and ren
  globalThis.raid=raid;globalThis.map=map;globalThis.pawn=pawn;
  `,c);
  assert.equal(c.started,true,JSON.stringify(c.messages));
+ assert.equal(c.raid.preparing,true);
+ for(let i=0;i<1000&&c.raid.preparing;i++)c.raid.update(.025);
+ assert.equal(c.raid.preparing,false);
  assert.ok(c.raid.sim.boats.length);assert.ok(c.raid.sim.boats.every(b=>Math.abs(b.dock.landX-b.dock.x)>0||Math.abs(b.dock.landY-b.dock.y)>0));
  const images={};c.Image=class{set src(src){assert.ok(fs.existsSync(src),src);this.width=1536;this.height=192;this.onload();}};
  vm.runInContext(fs.readFileSync('src/assets.js','utf8'),c);Object.assign(images,await c.loadImages());
  const ctx=new Proxy({},{get:()=>()=>{},set:()=>true});
  for(let i=0;i<180;i++){c.raid.update(.05);for(const node of c.raid.nodes())node.drawRaid(ctx,images,64,64);}
  assert.ok(c.raid.sim.enemies.length>0);
- const building=c.raid.sim.buildings.find(b=>!b.protected);c.raid.sim.destroy(building);assert.ok(!c.map.decorations.includes(building.source));
+ const building=c.raid.sim.buildings.find(b=>!b.protected);
+ c.raid.sim.end();building.hp=10;building.fire=1;building.source.raidHp=10;building.source.raidFire=true;
+ const fireFrames=[];const fireCtx=new Proxy({drawImage(image,...args){if(image===images.raidFire)fireFrames.push(args[0]);}},{get:(obj,key)=>obj[key]||(()=>{}),set:()=>true});
+ for(const n of c.raid.nodes())n.drawRaid(fireCtx,images,64,64);const firstFire=fireFrames[0];fireFrames.length=0;c.raid.update(.2);
+ for(const n of c.raid.nodes())n.drawRaid(fireCtx,images,64,64);assert.ok(fireFrames.length>0);assert.notEqual(fireFrames[0],firstFire);
+ assert.equal(c.raid.sim.orderRepair(building),true);
+ let worked=false;
+ for(let i=0;i<2400&&c.raid.repairing;i++){c.raid.update(.05);worked ||= c.raid.sim.player.working;}
+ assert.equal(worked,true);assert.equal(c.raid.repairing,false);assert.equal(building.hp,60);assert.equal(building.fire,0);assert.equal(building.source.raidFire,false);assert.equal(c.raid.sim.player.working,false);
+ c.raid.sim.destroy(building);assert.ok(!c.map.decorations.includes(building.source));
 });

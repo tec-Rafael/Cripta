@@ -228,7 +228,7 @@ function createHomeInventory(canvas, pawn, {storageKey='cripta.home.inventory.v1
     }
   }
   canvas.addEventListener('pointerdown', event => {
-    if(map?.raid?.active)return;
+    if((map?.raid?.active||map?.raid?.repairing))return;
     if (event.button !== 0 || pointerId !== null) return;
     const tree = pickTree(event);
     if (!available(tree)) return;
@@ -240,7 +240,7 @@ function createHomeInventory(canvas, pawn, {storageKey='cripta.home.inventory.v1
     canvas.addEventListener(type, event => { if (event.pointerId === pointerId) stop(); });
   }
   window.addEventListener('keydown', event => {
-    if(map?.raid?.active)return;
+    if((map?.raid?.active||map?.raid?.repairing))return;
     if (!map || document.querySelector('dialog[open]') || event.ctrlKey || event.altKey || event.metaKey) return;
     if (/^Digit[1-8]$/.test(event.code)) {
       selected = Number(event.code.slice(-1))-1;
@@ -273,7 +273,7 @@ function createHomeInventory(canvas, pawn, {storageKey='cripta.home.inventory.v1
   }
   function update(dt) {
     if (!map) return;
-    if(map.raid?.active){stop();return;}
+    if((map.raid?.active||map.raid?.repairing)){stop();return;}
     refreshIn -= dt;
     if (refreshIn <= 0) { refresh(); refreshIn = 1; }
     for (let index = map.homeEffects.length-1; index >= 0; index--) {

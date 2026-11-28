@@ -13,7 +13,7 @@ function createHomeConstruction(inventory, pawn, wallet) {
     const saved=JSON.parse(localStorage.getItem(storageKey));
     if(Array.isArray(saved)) buildings=saved.filter(b=>colors[b.color] && Number.isInteger(b.x) &&
       Number.isInteger(b.y) && b.x>=2 && b.y>=3 && b.x+getBuildingModel(b.model).width/64<=48 && b.y<=46)
-      .map(b=>({kind:'house',model:buildingModels[b.model]?b.model:'House1',x:b.x,y:b.y,color:b.color,hill:0,raidHp:Number.isFinite(b.raidHp)?Math.max(1,Math.min(60,b.raidHp)):60,raidResidentDead:!!b.raidResidentDead,demolitionHits:Number.isInteger(b.demolitionHits)?Math.max(0,Math.min(9,b.demolitionHits)):0}));
+      .map(b=>({kind:'house',model:buildingModels[b.model]?b.model:'House1',x:b.x,y:b.y,color:b.color,hill:0,raidHp:Number.isFinite(b.raidHp)?Math.max(1,Math.min(60,b.raidHp)):60,raidFire:!!b.raidFire,raidResidentDead:!!b.raidResidentDead,demolitionHits:Number.isInteger(b.demolitionHits)?Math.max(0,Math.min(9,b.demolitionHits)):0}));
   } catch {}
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(buildings));}catch{}}
   function showCatalog(show){
