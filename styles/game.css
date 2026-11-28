@@ -439,4 +439,36 @@ main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 #raid-alert[hidden]{display:none}
 
 #raid-alert{background:transparent url('../assets/ui/ribbon-red.png') center/100% 100% no-repeat;border:0;clip-path:none;min-width:180px}
-#raid-repair{border:0;padding:36px;background:#e5d69c;color:#4c422a;font-family:Georgia,serif;max-width:90vw}
+#raid-repair {
+  width: min(560px, 94vw);
+  max-height: 92dvh;
+  padding: 12px;
+  border: 0;
+  background: transparent;
+  color: #493c2c;
+  font: 600 20px/1.3 Georgia, serif;
+  overflow: auto;
+}
+#raid-repair::backdrop { background: #102b3699; backdrop-filter: blur(3px); }
+#raid-repair .adventure-panel { min-height: 0; padding: 42px 0 18px; }
+#raid-repair-title {
+  margin: 0;
+  padding: 16px 8px;
+  border: solid transparent;
+  border-width: 14px 32px 10px;
+  border-image: url('../assets/ui/ribbon-blue.png') 20 96 12 96 fill / 14px 32px 10px / 0 stretch;
+  color: #fff6d8;
+  text-shadow: 2px 2px #294b57;
+  font: 600 clamp(20px, 4vw, 30px)/1.2 Palatino, Georgia, serif;
+  text-wrap: balance;
+}
+#raid-repair .repair-close { position: absolute; right: -16px; top: -16px; z-index: 2; }
+#raid-repair .repair-close img { width: 44px; height: 44px; }
+#raid-repair .repair-actions { display: flex; justify-content: center; padding: 28px 0 8px; }
+#raid-repair-confirm { min-height: 56px; font: inherit; cursor: pointer; }
+#raid-repair-confirm:focus-visible { outline: 2px solid #294b57; outline-offset: 4px; }
+@media (max-width: 480px) {
+  #raid-repair { padding: 10px; }
+  #raid-repair .adventure-panel { border-left-width: 20px; border-right-width: 20px; }
+  #raid-repair-title { border-left-width: 24px; border-right-width: 24px; border-image-width: 14px 24px 10px; }
+}

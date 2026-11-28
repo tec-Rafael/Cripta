@@ -140,7 +140,13 @@
       </section>
     </dialog>
   </main>
-<dialog id="raid-repair"><h2>Reparar construção?</h2><section class="adventure-panel"><button id="raid-repair-confirm" class="wood-action">Reparar</button><button class="icon-button" onclick="this.closest('dialog').close()" aria-label="Cancelar"><img src="assets/tiny-swords/UI Elements/UI Elements/Icons/Icon_09.png" alt=""></button></section></dialog>
+<dialog id="raid-repair" aria-labelledby="raid-repair-title">
+  <section class="adventure-panel">
+    <button type="button" class="icon-button repair-close" onclick="this.closest('dialog').close()" aria-label="Cancelar reparo"><img src="assets/tiny-swords/UI Elements/UI Elements/Icons/Icon_09.png" alt=""></button>
+    <h2 id="raid-repair-title">Reparar construção?</h2>
+    <div class="repair-actions"><button type="button" id="raid-repair-confirm" class="wood-action">Reparar</button></div>
+  </section>
+</dialog>
 <dialog id="warehouse-dialog" aria-labelledby="wh-title"><section class="table"><div class="frame" aria-hidden="true"><i class="tl"></i><i class="top"></i><i class="tr"></i><i class="left"></i><i class="right"></i><i class="bl"></i><i class="bottom"></i><i class="br"></i></div>
 <button id="wh-close" class="close" aria-label="Fechar armazém"><img src="assets/tiny-swords/UI Elements/UI Elements/Icons/Icon_09.png" alt=""></button>
 <h1 class="ribbon" id="wh-title">Armazém</h1><p class="capacity">20 unidades por espaço</p><div id="wh-slots" class="slots" aria-label="Materiais armazenados"></div>
