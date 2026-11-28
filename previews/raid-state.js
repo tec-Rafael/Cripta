@@ -201,7 +201,7 @@ function createRaidPreview(level=3,random=Math.random){
     if(a.role==='pawn'){
      if(a.hidden)continue;
      const door={x:a.home.x+a.home.width/2,y:a.home.y+1.2};
-     if(distance(a,door)<.8){a.hidden=true;a.path=[];}else move(a,door,2.8,dt);
+     if(distance(a,door)<.8){a.x=door.x;a.y=door.y;effect('dust',door);a.hidden=true;a.moving=false;a.path=[];}else move(a,door,2.8,dt);
      continue;
     }
     if(a.attack>0)continue;

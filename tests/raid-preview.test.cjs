@@ -41,6 +41,9 @@ test('landing is staggered and hidden by Dust on walkable land before combat',()
 });
 test('villager shelters indoors during attack and leaves after battle',()=>{
  const s=setup();s.start();const a=s.allies.find(a=>a.role==='pawn');s.tick(.05);assert.equal(a.hidden,true);
+ const door={x:a.home.x+a.home.width/2,y:a.home.y+1.2};
+ const dust=s.effects.filter(e=>e.kind==='dust'&&e.x===door.x&&e.y===door.y);assert.equal(dust.length,1);
+ s.tick(.05);assert.equal(s.effects.filter(e=>e.kind==='dust'&&e.x===door.x&&e.y===door.y).length,1);
  s.end();assert.equal(a.hidden,false);assert.equal(a.hp,a.maxHp);
 });
 test('building stays visibly burning between hits then explodes after sustained attacks',()=>{
