@@ -147,9 +147,9 @@ function createRaidPreview(level=3,random=Math.random,options={}){
    boat.escapeWait=Math.max(0,boat.escapeWait-dt);if(boat.escapeWait>0)continue;
    const step=2.2*dt;boat.x+=boat.dock.nx*step;boat.y+=boat.dock.ny*step;boat.escapeDistance+=step;
   }
-  if(sim.boats.every(b=>b.escapeDistance>=7)){end();sim.message='Os invasores fugiram. As construções destruídas foram perdidas.';}
+  if(sim.boats.every(b=>b.escapeDistance>=7)){end();sim.message='';}
  }
- function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];if(sim.player.role!=='pawn')resetPlayer();sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Clique nas construções danificadas para reconstruí-las.';}
+ function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];if(sim.player.role!=='pawn')resetPlayer();sim.nextRaid=600+random()*600;sim.message='';}
  function needsRepair(b){return !!b&&!b.protected&&!b.ruined&&(b.hp<b.maxHp||b.resident?.dead);}
  function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;b.underAttack=0;b.lastHit=null;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.hidden=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}options.onRestore?.(b);effect('dust',base(b));}
  function repairWith(actor,b,dt){

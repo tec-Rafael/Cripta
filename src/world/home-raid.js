@@ -54,7 +54,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   }
   if(!active()){
    if(sim&&!sim.repair){sim.clock+=dt;sim.effects=sim.effects.filter(e=>(e.time+=dt)<e.duration);}
-   if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.spawn({...map,spawn:{x:p.x,y:p.y}});if(!sim.repair){p.working=false;pawn.pause();notify('Reparo concluído.');}}
+   if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.spawn({...map,spawn:{x:p.x,y:p.y}});if(!sim.repair){p.working=false;pawn.pause();}}
    if(level()>=3&&!construction.job&&!sim?.repair){timer-=dt;if(timer<=0){timer=600+Math.random()*600;start();}}
    return;
   }
@@ -63,7 +63,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   if(p.x!==pawn.x||p.y!==pawn.y)pawn.spawn({...map,spawn:{x:p.x,y:p.y}});
   p.moving=moving;p.animTime=(p.animTime||0)+(moving?dt:0);
   if(lastRole!==p.role){lastRole=p.role;pawn.setCharacter(p.role);showCharacterBanner(p.role);inventory.stop();}
-  if(!active()){for(const b of sim.buildings)if(!b.ruined){b.source.raidHp=b.hp;b.source.raidFire=!!b.fire;b.source.raidResidentDead=!!b.resident?.dead;if(b.resident){const n=map.npcs.find(n=>n.home===b.source);if(n){n.x=b.resident.x;n.y=b.resident.y;}}}construction.saveRaidState();timer=600+Math.random()*600;notify(sim.message);}
+  if(!active()){for(const b of sim.buildings)if(!b.ruined){b.source.raidHp=b.hp;b.source.raidFire=!!b.fire;b.source.raidResidentDead=!!b.resident?.dead;if(b.resident){const n=map.npcs.find(n=>n.home===b.source);if(n){n.x=b.resident.x;n.y=b.resident.y;}}}construction.saveRaidState();timer=600+Math.random()*600;}
  }
  function interact(canvas,event){
   if(preparing)return true;
