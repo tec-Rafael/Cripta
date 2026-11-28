@@ -174,7 +174,7 @@ function createScene(canvas, images, reducedMotion) {
         const [x,y]=key.split(',').map(Number);if(x<left||x>right||y<top||y>bottom)continue;
         const west=has(x-1,y),east=has(x+1,y),north=has(x,y-1),south=has(x,y+1);
         const sx=!west&&!east?192:!west?0:!east?128:64,sy=!north&&!south?192:!north?0:!south?128:64;
-        ctx.drawImage(images.wet,sx,sy,64,64,MARGIN+x*TILE,MARGIN+y*TILE,64,64);
+        ctx.drawImage(images.terrain,sx,sy,64,64,MARGIN+x*TILE,MARGIN+y*TILE,64,64);
       }
       for(const rock of scenery.rocks)if(rock.x>=left&&rock.x<=right&&rock.y>=top&&rock.y<=bottom)
         drawSprite('waterRock',(tick+rock.phase)%16,64,64,MARGIN+rock.x*TILE,MARGIN+rock.y*TILE,64,64);
