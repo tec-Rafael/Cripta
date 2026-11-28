@@ -149,6 +149,19 @@ function createScene(canvas, images, reducedMotion) {
       const sway=Math.sin(tick*.13+gx+gy)*4;
       ctx.beginPath();ctx.moveTo(x+sway,y);ctx.lineTo(x+9+sway,y-3);ctx.lineTo(x+15+sway,y-3);ctx.stroke();
     }
+    // World-anchored clouds continue across the ocean beyond every map edge.
+    // Draw below the island and boats so they never obscure gameplay.
+    ctx.save();ctx.globalAlpha=.82;
+    const cloudGapX=620,cloudGapY=430,drift=reducedMotion.matches?0:time*.012;
+    for(let row=Math.floor((cameraY-220)/cloudGapY);row<=Math.ceil((cameraY+h)/cloudGapY);row++){
+      const shift=drift*(.8+Math.abs(Math.sin(row*2.17))*.35);
+      for(let col=Math.floor((cameraX-shift-420)/cloudGapX);col<=Math.ceil((cameraX+w-shift)/cloudGapX);col++){
+        const seed=Math.abs(Math.sin(col*127.1+row*311.7)),width=250+Math.floor(seed*90);
+        const x=col*cloudGapX+shift+seed*190,y=row*cloudGapY+Math.abs(Math.sin(col*73.3+row*19.7))*150;
+        ctx.drawImage(images.cloud,Math.round(x),Math.round(y),width,Math.round(width*images.cloud.height/images.cloud.width));
+      }
+    }
+    ctx.restore();
     // Foam is drawn under the shore so only its outer rim remains visible.
     for (let y = view.top; y < view.bottom; y++) for (let x = view.left; x < view.right; x++) {
       if (inside(map.surface, x, y) && [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => !inside(map.surface,x+dx,y+dy))) {
@@ -395,13 +408,6 @@ function createScene(canvas, images, reducedMotion) {
 
       }
     }
-    ctx.globalAlpha = .8;
-    for (let i = 0; i < 3; i++) {
-      const drift = reducedMotion.matches ? 0 : time * .007;
-      const x = ((i*370+drift) % 1300)-350;
-      ctx.drawImage(images.cloud,x,70+i*270,288,128);
-    }
-    ctx.globalAlpha = 1;
   }
 
   return draw;
