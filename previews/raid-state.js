@@ -26,23 +26,37 @@ function createRaidPreview(level=3,random=Math.random){
  const base=b=>({x:b.x+b.width/2,y:b.y+.5});
  function effect(kind,at){if(kind==='monkEffect')sim.effects=sim.effects.filter(e=>e.kind!==kind||e.target!==at);sim.effects.push({kind,x:at.x,y:at.y,target:kind==='monkEffect'?at:null,time:0,duration:kind==='explosion'?1:.65});}
  function walkable(x,y){return x>=4.3&&x<=28.5&&y>=3&&y<=20.5&&!sim.buildings.some(b=>!b.ruined&&x>b.x-.18&&x<b.x+b.width+.18&&y>b.y-.15&&y<b.y+.85);}
+ // Reserve occupied cells, including enemies still appearing inside Dust.
+ function enemyCellFree(actor,x,y){
+  return !sim.enemies.some(other=>other!==actor&&other.hp>0&&Math.floor(other.x)===Math.floor(x)&&Math.floor(other.y)===Math.floor(y));
+ }
+ function landingCell(dock){
+  const candidates=[];
+  for(let y=3.5;y<=20.5;y++)for(let x=4.5;x<=28.5;x++){
+   const d=Math.hypot(x-dock.landX,y-dock.landY);
+   if(d<=3&&walkable(x,y)&&enemyCellFree(null,x,y))candidates.push({x,y,d});
+  }
+  candidates.sort((a,b)=>a.d-b.d);
+  return candidates[0];
+ }
  function path(actor,target){
+  const occupied=sim.enemies.includes(actor)?new Set(sim.enemies.filter(e=>e!==actor&&e.hp>0).map(e=>Math.floor(e.y)*30+Math.floor(e.x))):null;
   const start={x:Math.floor(actor.x)+.5,y:Math.floor(actor.y)+.5},queue=[start],parents=new Map(),key=p=>Math.floor(p.y)*30+Math.floor(p.x);parents.set(key(start),null);
   let best=start;
   for(let i=0;i<queue.length;i++){
    const p=queue[i];if(distance(p,target)<distance(best,target))best=p;if(distance(p,target)<.8){best=p;break;}
-   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n={x:p.x+dx,y:p.y+dy};if(parents.has(key(n))||!walkable(n.x,n.y)||!walkable(p.x+dx*.5,p.y+dy*.5))continue;parents.set(key(n),p);queue.push(n);}
+   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n={x:p.x+dx,y:p.y+dy};if(parents.has(key(n))||occupied?.has(key(n))||!walkable(n.x,n.y)||!walkable(p.x+dx*.5,p.y+dy*.5))continue;parents.set(key(n),p);queue.push(n);}
   }
   const out=[];for(let p=best;p&&key(p)!==key(start);p=parents.get(key(p)))out.unshift(p);return out;
  }
  function move(actor,target,speed,dt){
   actor.repath=(actor.repath||0)-dt;
-  if(!actor.path?.length||actor.repath<=0){actor.path=path(actor,target);actor.repath=.8;}
+  if(!actor.path||actor.repath<=0||(!actor.path.length&&!sim.enemies.includes(actor))){actor.path=path(actor,target);actor.repath=.8;}
   const to=actor.path[0];if(!to)return;
   const dx=to.x-actor.x,dy=to.y-actor.y,d=Math.hypot(dx,dy),step=Math.min(d,speed*dt);
   if(d<.08){actor.path.shift();return;}
   const x=actor.x+dx/d*step,y=actor.y+dy/d*step;
-  if(walkable(x,y)){actor.x=x;actor.y=y;actor.facing=Math.sign(dx)||actor.facing;actor.moving=true;}else actor.path=[];
+  if(walkable(x,y)&&(!sim.enemies.includes(actor)||enemyCellFree(actor,x,y))){actor.x=x;actor.y=y;actor.facing=Math.sign(dx)||actor.facing;actor.moving=true;}else actor.path=[];
  }
  function destroy(b){
   if(b.protected||b.ruined)return false;
@@ -131,9 +145,10 @@ function createRaidPreview(level=3,random=Math.random){
     boat.x=boat.dock.x;boat.y=boat.dock.y;boat.docked=true;
     boat.dockTime+=dt;
     if(boat.unloaded<boat.passengers&&boat.dockTime>=.15+boat.unloaded*.7){
+     const land=landingCell(boat.dock);
+     if(!land)continue;
      const i=boat.unloaded++,yellow=boat.roles[i]==='yellow',config=enemyTypes[yellow?'yellowGnome':'gnome'];
      const hp=Math.round(config.hp*(1+.15*(sim.level-1)));
-     const land={x:boat.dock.landX+boat.dock.tx*(i-1)*.45,y:boat.dock.landY+boat.dock.ty*(i-1)*.45};
      effect('dust',{x:boat.x+(i-1)*.45,y:boat.y-.15});effect('dust',land);
      sim.enemies.push({...land,hidden:true,landing:{time:0},role:yellow?'yellow':'gnome',hp,maxHp:hp,damage:Math.round(config.damage*(1+.09*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
     }

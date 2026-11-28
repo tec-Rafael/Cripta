@@ -115,3 +115,15 @@ test('raiders spread among random targets and abandon destroyed buildings',()=>{
  for(const b of s.buildings)if(!b.protected)s.destroy(b);s.tick(.05);
  assert.ok(s.enemies.every(e=>e.roam&&s.walkable(e.roam.x,e.roam.y)));
 });
+
+test('living invaders occupy unique cells throughout landing and movement',()=>{
+ const s=setup(8);s.start();
+ let landed=0;
+ for(let i=0;i<1000;i++){
+  s.tick(.05);
+  const alive=s.enemies.filter(e=>e.hp>0),cells=alive.map(e=>Math.floor(e.x)+','+Math.floor(e.y));
+  assert.equal(new Set(cells).size,cells.length,'overlap at tick '+i);
+  landed=Math.max(landed,alive.length);
+ }
+ assert.ok(landed>10);
+});
