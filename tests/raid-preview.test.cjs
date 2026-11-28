@@ -185,3 +185,24 @@ test('enemy victory sends survivors to their own boats with Dust before escaping
  for(const boat of boats)assert.equal(boat.returned.length,survivors.filter(e=>e.boat===boat).length);
  assert.equal(s.enemies.length,0);assert.equal(s.boats.length,0);
 });
+
+test('player and allied monks take melee and ranged damage while casting',()=>{
+ for(const player of [false,true])for(const role of ['gnome','yellow']){
+  const s=setup();s.phase='battle';const monk=player?s.player:s.allies.find(a=>a.role==='monk');
+  for(const a of s.allies)if(a!==monk){a.hp=0;a.dead=true;}
+  Object.assign(monk,{role:'monk',x:14,y:11,hp:50,maxHp:50,attack:2,cooldown:2});
+  if(!player){s.player.x=5;s.player.y=4;}
+  s.enemies=[{role,x:14.7,y:11,hp:100,damage:3,range:role==='yellow'?4:1,speed:0,cooldown:0,attack:0}];
+  for(let i=0;i<22;i++)s.tick(.05);
+  assert.ok(monk.hp<50,role+' must damage '+(player?'player':'ally')+' monk');
+ }
+});
+
+test('church monk can be killed and stays dead during the raid',()=>{
+ const s=setup();s.phase='battle';const monk=s.allies.find(a=>a.role==='monk');
+ for(const a of s.allies)if(a!==monk)a.hp=0;
+ Object.assign(monk,{x:14,y:11,hp:2,attack:3});s.player.x=5;s.player.y=4;
+ s.enemies=[{role:'gnome',x:14.7,y:11,hp:100,damage:3,range:1,speed:0,cooldown:0,attack:0}];
+ s.tick(.05);assert.equal(monk.hp,0);assert.equal(monk.dead,true);assert.ok(s.effects.some(e=>e.kind==='dust'&&e.x===monk.x));
+ for(let i=0;i<20;i++)s.tick(.05);assert.equal(monk.hp,0);
+});

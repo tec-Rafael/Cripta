@@ -71,9 +71,9 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   return true;
  }
  function damage(target,amount){
-  if(target.model){if(target.protected||target.ruined)return;target.hp=Math.max(0,target.hp-amount);target.fire=1;target.lastHit=sim.clock;return;}
+  if(target.model){if(target.protected||target.ruined)return;target.hp=Math.max(0,target.hp-amount);target.hurt=.2;target.fire=1;target.lastHit=sim.clock;return;}
   if(target===sim.player&&target.role==='knight'&&target.guarding)return;
-  if(target.hp<=0||(target===sim.player&&sim.clock<(target.respawnUntil||0)))return;target.hp=Math.max(0,target.hp-amount);
+  if(target.hp<=0||(target===sim.player&&sim.clock<(target.respawnUntil||0)))return;target.hp=Math.max(0,target.hp-amount);target.hurt=.2;
   if(!target.hp){
    effect('dust',target);
    if(target===sim.player){
@@ -145,7 +145,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   for(const boat of sim.boats){
    if(sim.enemies.some(e=>e.boat===boat&&e.hp>0&&!e.embarked))continue;
    boat.escapeWait=Math.max(0,boat.escapeWait-dt);if(boat.escapeWait>0)continue;
-   const step=2.2*dt;boat.x+=boat.dock.nx*step;boat.y+=boat.dock.ny*step;boat.escapeDistance+=step;
+   const step=2.2*dt,x=boat.x+boat.dock.nx*step,y=boat.y+boat.dock.ny*step;if(options.boatClear&&!options.boatClear(x,y))continue;boat.x=x;boat.y=y;boat.escapeDistance+=step;
   }
   if(sim.boats.every(b=>b.escapeDistance>=7)){end();sim.message='';}
  }
@@ -179,13 +179,13 @@ function createRaidPreview(level=3,random=Math.random,options={}){
    if(!b.ruined&&b.hp<=0&&(b.underAttack||0)>=8)destroy(b);
   }
   sim.effects=sim.effects.filter(e=>(e.time+=dt)<e.duration);
-  for(const actor of [sim.player,...sim.allies,...sim.enemies]){actor.cooldown=Math.max(0,(actor.cooldown||0)-dt);actor.attack=Math.max(0,(actor.attack||0)-dt);actor.moving=false;actor.working=false;}
+  for(const actor of [sim.player,...sim.allies,...sim.enemies]){actor.hurt=Math.max(0,(actor.hurt||0)-dt);actor.cooldown=Math.max(0,(actor.cooldown||0)-dt);actor.attack=Math.max(0,(actor.attack||0)-dt);actor.moving=false;actor.working=false;}
   const p=sim.player;
   if(p.hp>0){if(input.x||input.y){sim.repair=null;const x=p.x+input.x*3.8*dt,y=p.y+input.y*3.8*dt;if(walkable(x,y)){p.x=x;p.y=y;p.moving=true;p.facing=Math.sign(input.x)||p.facing;}}}
   if(sim.phase==='arrival'){
    for(const boat of sim.boats){
     const dx=boat.dock.x-boat.x,dy=boat.dock.y-boat.y,d=Math.hypot(dx,dy),step=Math.min(d,2.2*dt);
-    if(d>.001){boat.x+=dx/d*step;boat.y+=dy/d*step;}
+    if(d>.001){const next={x:boat.x+dx/d*step,y:boat.y+dy/d*step};if(options.boatClear&&!options.boatClear(next.x,next.y))continue;boat.x=next.x;boat.y=next.y;}
     if(d>step+.001)continue;
     boat.x=boat.dock.x;boat.y=boat.dock.y;boat.docked=true;
     boat.dockTime+=dt;

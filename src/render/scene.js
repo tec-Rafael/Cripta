@@ -170,7 +170,11 @@ function createScene(canvas, images, reducedMotion) {
     const encounter=map.encounter;
     const fighters=encounter?[...encounter.coins.map(coin=>({...coin,...resourceDropMotion(coin,Date.now())})),...encounter.enemies,...encounter.effects]:
       [...(map.homeInventory?.drops || []).map(drop=>({...drop,...resourceDropMotion(drop,Date.now()),kind:drop.kind || 'wood'})),...(map.homeEffects || [])];
-    const actors = [...map.decorations, ...map.sheep, ...(map.raid?.nodes()||[]), ...((map.raid?.active||map.raid?.repairing)?[]:(map.npcs || [])), ...fighters, ...(encounter?.hp===0||map.raid?.active||map.raid?.repairing?[]:[pawn])].filter(item =>
+    const raidNodes=map.raid?.nodes()||[];
+    // Boats can be outside the terrain grid while their sprites are visible.
+    // Draw water actors independently from the terrain-row clipping pass.
+    for(const boat of raidNodes.filter(item=>item.kind==='raidBoat'))boat.drawRaid(ctx,images,MARGIN,TILE);
+    const actors = [...map.decorations, ...map.sheep, ...raidNodes.filter(item=>item.kind!=='raidBoat'), ...((map.raid?.active||map.raid?.repairing)?[]:(map.npcs || [])), ...fighters, ...(encounter?.hp===0||map.raid?.active||map.raid?.repairing?[]:[pawn])].filter(item =>
       item.x+(item.kind==='house'?getBuildingModel(item.model).width/TILE:0) >= view.left && item.x < view.right && item.y >= view.top && item.y < view.bottom);
     // Gold occludes actors only behind its footprint (.55 center - .24 depth).
     const work=map.construction?.job;

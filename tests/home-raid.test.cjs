@@ -20,7 +20,7 @@ test('real home map supports coastal raids, class switching, destruction and ren
  const images={};c.Image=class{set src(src){assert.ok(fs.existsSync(src),src);this.width=1536;this.height=192;this.onload();}};
  vm.runInContext(fs.readFileSync('src/assets.js','utf8'),c);Object.assign(images,await c.loadImages());
  const ctx=new Proxy({},{get:()=>()=>{},set:()=>true});
- for(let i=0;i<180;i++){c.raid.update(.05);for(const node of c.raid.nodes())node.drawRaid(ctx,images,64,64);}
+ for(let i=0;i<180;i++){c.raid.update(.05);for(const boat of c.raid.sim.boats)assert.equal(c.raidBoatFitsWater(c.map,boat.x,boat.y),true);for(const node of c.raid.nodes())node.drawRaid(ctx,images,64,64);}
  assert.ok(c.raid.sim.enemies.length>0);
  const building=c.raid.sim.buildings.find(b=>!b.protected);
  c.raid.sim.end();building.hp=10;building.fire=1;building.source.raidHp=10;building.source.raidFire=true;
@@ -32,4 +32,14 @@ test('real home map supports coastal raids, class switching, destruction and ren
  for(let i=0;i<2400&&c.raid.repairing;i++){c.raid.update(.05);worked ||= c.raid.sim.player.working;}
  assert.equal(worked,true);assert.equal(c.raid.repairing,false);assert.equal(building.hp,60);assert.equal(building.fire,0);assert.equal(building.source.raidFire,false);assert.equal(c.raid.sim.player.working,false);
  c.raid.sim.destroy(building);assert.ok(!c.map.decorations.includes(building.source));
+});
+
+test('boat hull docks against every coast and rejects neighboring land',()=>{
+ const c=vm.createContext({});vm.runInContext(fs.readFileSync('src/world/home-raid.js','utf8'),c);
+ for(const [nx,ny] of [[-1,0],[1,0],[0,-1],[0,1]]){
+  const map={land:Array.from({length:20},(_,y)=>Array.from({length:20},(_,x)=>nx<0?x>=10:nx>0?x<=10:ny<0?y>=10:y<=10))};
+  const d=c.raidBoatDock({x:10.5,y:10.5},nx,ny);assert.ok(c.raidBoatFitsWater(map,d.x,d.y));
+  assert.equal(c.raidBoatFitsWater(map,d.x-nx*.2,d.y-ny*.2),false);
+  for(let n=0;n<=8;n+=.25)assert.ok(c.raidBoatFitsWater(map,d.x+nx*n,d.y+ny*n));
+ }
 });

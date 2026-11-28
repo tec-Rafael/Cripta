@@ -1,3 +1,13 @@
+// Wooden hull bounds in tile units (sprite 158x128, anchor -80,-70).
+function raidBoatFitsWater(map,x,y){
+ const left=x-74/64+.04,right=x+68/64-.04,top=y-60/64+.04,bottom=y+40/64-.04;
+ for(let row=Math.floor(top);row<=Math.floor(bottom);row++)for(let col=Math.floor(left);col<=Math.floor(right);col++)if(map.land[row]?.[col])return false;
+ return true;
+}
+function raidBoatDock(point,nx,ny){
+ const reach=nx<0?68/64:nx>0?74/64:ny<0?40/64:60/64;
+ return {x:point.x+nx*(.5+reach-2/64),y:point.y+ny*(.5+reach-2/64),landX:point.x,landY:point.y,nx,ny,tx:ny?1:0,ty:nx?1:0};
+}
 /* Adapter for raids on the real, persistent home map. */
 function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}){
  let preparing=null,sim=null,timer=600+Math.random()*600,lastRole='pawn',visualClock=0;
@@ -14,9 +24,10 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   for(const key of routes.graph.keys()){
    const p=routes.point(key);if((map.heights[Math.floor(p.y)]?.[Math.floor(p.x)]||0)!==0)continue;
    for(const [nx,ny] of [[-1,0],[1,0],[0,-1],[0,1]]){
-    // A clear water corridor keeps boats out of terrain and enclosed ponds.
-    let clear=true;for(let d=1;d<=8;d++){const x=Math.floor(p.x+nx*d),y=Math.floor(p.y+ny*d);if(map.land[y]?.[x]){clear=false;break;}}
-    if(clear)coast.push({x:p.x+nx*1.2,y:p.y+ny*1.2,landX:p.x,landY:p.y,nx,ny,tx:ny?1:0,ty:nx?1:0});
+    const dock=raidBoatDock(p,nx,ny);
+    // Sweep the whole hull, not only its center, through the approach lane.
+    let clear=true;for(let d=0;d<=8;d+=.25)if(!raidBoatFitsWater(map,dock.x+nx*d,dock.y+ny*d)){clear=false;break;}
+    if(clear)coast.push(dock);
    }
   }
   const buildings=homes();
@@ -29,7 +40,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   };
 
   sim=createRaidPreview(level(),Math.random,{
-   size,coast,width:model=>getBuildingModel(model).width/64,
+   size,coast,boatClear:(x,y)=>raidBoatFitsWater(map,x,y),width:model=>getBuildingModel(model).width/64,
    layouts:buildings.map(b=>[b.model|| (b.kind==='tower'?'Tower':'House1'),b.color||'Black',b.x,b.y,b===map.house||b===map.tower||b.color==='Black']),
    walkable:(x,y)=>{if(x%1!==.5||y%1!==.5)return canStand(clearMap,{x,y},x,y);const key=x+','+y;if(!standCache.has(key))standCache.set(key,canStand(clearMap,{x,y},x,y));return standCache.get(key);},
    stepClear:clearStep,
@@ -87,7 +98,12 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   if(!sheet)return;const size=sheet.height;frame=Math.min(sheet.width/size-1,Math.max(0,frame%(sheet.width/size)));
   const lift=mountainHeight(map,Math.floor(a.x),Math.floor(a.y),a.x-Math.floor(a.x));ctx.save();ctx.translate(margin+a.x*tile,margin+(a.y-lift)*tile);ctx.scale(a.facing||1,1);
   const crop=a.role==='yellow'?(a.attack>0&&[9,10].includes(frame%12)?104:120):size;
+  if(a.hurt>0)ctx.globalAlpha=.55;
   ctx.drawImage(sheet,frame*size,0,crop,size,a.role==='yellow'?-58:-size/2,-size/2-27,crop,size);ctx.restore();
+  if(sim.allies.includes(a)&&a.hp<a.maxHp){
+   const x=margin+a.x*tile,y=margin+(a.y-lift)*tile-60;
+   ctx.fillStyle='#342c30';ctx.fillRect(x-18,y,36,5);ctx.fillStyle='#85bb66';ctx.fillRect(x-17,y+1,34*Math.max(0,a.hp/a.maxHp),3);
+  }
  }
  function nodes(){
   const node=(at,draw)=>({kind:'raidActor',x:at.x,y:at.y,drawRaid:draw});
@@ -96,11 +112,11 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   for(const b of fires)for(let i=0;i<b.width;i++)fireNodes.push(node({x:b.x+i+.5,y:b.y+1},(ctx,img,m,t)=>{const sh=img.raidFire;ctx.drawImage(sh,Math.floor(visualClock*10+i)%8*64,0,64,64,m+(b.x+i)*t,m+(b.y-1)*t,64,128);}));
   if(!sim)return fireNodes;
   const result=(active()||sim.repair?[sim.player,...sim.allies,...sim.enemies]:[]).filter(a=>a.hp>0&&!a.hidden).map(a=>node(a,(ctx,img,m,t)=>drawActor(ctx,img,a,m,t)));
-  for(const boat of sim.boats)if(!(boat.escapeDistance>=7))result.push(node(boat,(ctx,img,m,t)=>{
+  for(const boat of sim.boats)if(!(boat.escapeDistance>=7))result.push({...node(boat,(ctx,img,m,t)=>{
    ctx.drawImage(img.raidBoat,Math.floor(sim.clock*10)%24*158,0,158,128,m+boat.x*t-80,m+boat.y*t-70,158,128);
    const riders=sim.phase==='retreat'?boat.returned||[]:boat.arrived?[]:boat.roles.slice(boat.unloaded);
    riders.forEach((role,i)=>{ctx.save();const x=m+boat.x*t+(i-1)*28,y=m+boat.y*t-10;ctx.translate(x,y);ctx.scale(.65,.65);drawActor(ctx,img,{role,hp:1,x:0,y:0,facing:1},0,0);ctx.restore();});
-  }));
+  }),kind:'raidBoat'});
   result.push(...fireNodes);
   for(const e of sim.effects)result.push(node(e,(ctx,img,m,t)=>{const sh=img[e.kind==='explosion'?'raidExplosion':e.kind],size=sh.height,frame=Math.min(sh.width/size-1,Math.floor(e.time/e.duration*(sh.width/size))),scale=e.kind==='monkEffect'?.375:e.kind==='explosion'?.65:1;ctx.drawImage(sh,frame*size,0,size,size,m+e.x*t-size*scale/2,m+e.y*t-size*scale,size*scale,size*scale);}));
   for(const shot of sim.shots)if(shot.time>=shot.delay&&shot.kind!=='magic')result.push(node(shot,(ctx,img,m,t)=>{if(shot.kind==='arrow')ctx.drawImage(img.arrow,m+shot.x*t-16,m+shot.y*t-35,32,32);else{ctx.fillStyle='#615b43';ctx.beginPath();ctx.arc(m+shot.x*t,m+shot.y*t-12,6,0,Math.PI*2);ctx.fill();}}));
