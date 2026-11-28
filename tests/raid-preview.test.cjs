@@ -174,3 +174,14 @@ test('ranged classes require an explicitly clicked living enemy within range',()
   near.landing=null;s.playerAttack(near);assert.equal(s.shots.length,1);assert.equal(s.shots[0].target,near);assert.ok(s.player.attack>0);
  }
 });
+
+test('enemy victory sends survivors to their own boats with Dust before escaping',()=>{
+ const s=setup();s.start();for(let i=0;i<200;i++)s.tick(.05);
+ for(const b of s.buildings)if(!b.protected)s.destroy(b);
+ s.player.role='knight';s.tick(.05);assert.equal(s.phase,'retreat');assert.equal(s.player.role,'pawn');assert.equal(s.start(),false);
+ const boats=[...s.boats],survivors=s.enemies.filter(e=>e.hp>0);assert.ok(survivors.length);
+ for(let i=0;i<2000&&s.phase==='retreat';i++)s.tick(.05);
+ assert.equal(s.phase,'repair');assert.ok(survivors.every(e=>e.embarked&&e.hidden));assert.ok(boats.every(b=>b.escapeDistance>=7));
+ for(const boat of boats)assert.equal(boat.returned.length,survivors.filter(e=>e.boat===boat).length);
+ assert.equal(s.enemies.length,0);assert.equal(s.boats.length,0);
+});

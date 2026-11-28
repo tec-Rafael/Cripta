@@ -33,9 +33,9 @@
   ctx.translate(view.x,view.y);ctx.scale(view.scale,view.scale);
   for(let y=3;y<=20;y++)for(let x=4;x<=28;x++){ctx.drawImage(images.terrain,64,64,64,64,x*32,y*32,32,32);}
   ctx.strokeStyle='#b5e8d0';ctx.lineWidth=5;ctx.strokeRect(128,96,800,576);
-  for(const boat of sim.boats){const frame=Math.floor(sim.clock*10)%24;ctx.drawImage(images.boat,frame*158,0,158,128,boat.x*32-40,boat.y*32-35,79,64);if(!boat.arrived)for(let i=boat.unloaded;i<boat.passengers;i++){
+  for(const boat of sim.boats){if(boat.escapeDistance>=7)continue;const frame=Math.floor(sim.clock*10)%24;ctx.drawImage(images.boat,frame*158,0,158,128,boat.x*32-40,boat.y*32-35,79,64);const riders=sim.phase==='retreat'?(boat.returned||[]):boat.arrived?[]:boat.roles.slice(boat.unloaded);for(let i=0;i<riders.length;i++){
    const x=boat.x+(i-1)*.45,y=boat.y-.15;
-   if(boat.roles[i]==='yellow')drawYellow(images.yellowIdle,x,y,raidYellowFrame({},images.yellowIdle.width/images.yellowIdle.height,sim.clock),.33);
+   if(riders[i]==='yellow')drawYellow(images.yellowIdle,x,y,raidYellowFrame({},images.yellowIdle.width/images.yellowIdle.height,sim.clock),.33);
    else sprite(images.gnomeIdle,x,y,frame,.33,1);
   }}
   const drawables=[...sim.buildings.map(b=>({y:b.y+.7,draw:()=>{
@@ -59,7 +59,7 @@
    }else sprite(image,e.x,e.y,frame,e.kind==='explosion'?.65:1);
   }
  }
- $('start').onclick=()=>sim.start();$('finish').onclick=()=>{if(['arrival','battle'].includes(sim.phase))sim.end();};$('reset').onclick=reset;$('level').onchange=reset;
+ $('start').onclick=()=>sim.start();$('finish').onclick=()=>{if(['arrival','battle','retreat'].includes(sim.phase))sim.end();};$('reset').onclick=reset;$('level').onchange=reset;
  $('ruins').onclick=()=>{sim.end();sim.destroy(sim.buildings.find(b=>b.model==='House3'));sim.message='Armazém destruído, estoque zerado. A construção explodiu e foi removida, sem possibilidade de reconstrução.';};
  $('confirm').onclick=()=>{sim.orderRepair(repairTarget);$('repair').close();};$('cancel').onclick=()=>$('repair').close();
  window.addEventListener('keydown',e=>{if(e.target.matches('select,button')||$('repair').open)return;if(['KeyW','KeyA','KeyS','KeyD','KeyJ'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='KeyJ')sim.playerAttack();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();touch={x:0,y:0};});
@@ -72,7 +72,7 @@
  document.addEventListener('visibilitychange',()=>{last=0;keys.clear();touch={x:0,y:0};});
  function frame(time){const dt=last?Math.min(.05,(time-last)/1000):0;last=time;
   if(!document.hidden&&!$('repair').open){const x=touch.x||(keys.has('KeyD')?1:keys.has('KeyA')?-1:0),y=x?0:touch.y||(keys.has('KeyS')?1:keys.has('KeyW')?-1:0);sim.tick(dt,{x,y});if(keys.has('KeyJ'))sim.playerAttack();}
-  draw();const active=['arrival','battle'].includes(sim.phase);$('alert').hidden=!active;$('hero').textContent=names[sim.player.role];$('health').textContent='Vida '+sim.player.hp+'/'+sim.player.maxHp;$('count').textContent='Inimigos: '+sim.enemies.filter(e=>e.hp>0).length+' · Aliados: '+sim.allies.filter(a=>a.hp>0).length;
+  draw();const active=['arrival','battle','retreat'].includes(sim.phase);$('alert').hidden=!active;$('hero').textContent=names[sim.player.role];$('health').textContent='Vida '+sim.player.hp+'/'+sim.player.maxHp;$('count').textContent='Inimigos: '+sim.enemies.filter(e=>e.hp>0).length+' · Aliados: '+sim.allies.filter(a=>a.hp>0).length;
   const stock=sim.buildings.find(b=>b.stock).stock;$('stock').textContent='Armazém: '+Object.values(stock).join(' / ');
   $('status').textContent=sim.message;$('timer').textContent='Próximo: '+Math.ceil(sim.nextRaid/60)+' min';$('start').disabled=active||sim.level<3;$('finish').disabled=!active;requestAnimationFrame(frame);
  }requestAnimationFrame(frame);

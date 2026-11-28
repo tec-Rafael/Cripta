@@ -28,7 +28,7 @@ function createRaidPreview(level=3,random=Math.random){
  function walkable(x,y){return x>=4.3&&x<=28.5&&y>=3&&y<=20.5&&!sim.buildings.some(b=>!b.ruined&&x>b.x-.18&&x<b.x+b.width+.18&&y>b.y-.15&&y<b.y+.85);}
  // Reserve occupied cells, including enemies still appearing inside Dust.
  function enemyCellFree(actor,x,y){
-  return !sim.enemies.some(other=>other!==actor&&other.hp>0&&Math.floor(other.x)===Math.floor(x)&&Math.floor(other.y)===Math.floor(y));
+  return !sim.enemies.some(other=>other!==actor&&other.hp>0&&!other.embarked&&Math.floor(other.x)===Math.floor(x)&&Math.floor(other.y)===Math.floor(y));
  }
  function landingCell(dock){
   const candidates=[];
@@ -40,7 +40,7 @@ function createRaidPreview(level=3,random=Math.random){
   return candidates[0];
  }
  function path(actor,target){
-  const occupied=sim.enemies.includes(actor)?new Set(sim.enemies.filter(e=>e!==actor&&e.hp>0).map(e=>Math.floor(e.y)*30+Math.floor(e.x))):null;
+  const occupied=sim.enemies.includes(actor)?new Set(sim.enemies.filter(e=>e!==actor&&e.hp>0&&!e.embarked).map(e=>Math.floor(e.y)*30+Math.floor(e.x))):null;
   const start={x:Math.floor(actor.x)+.5,y:Math.floor(actor.y)+.5},queue=[start],parents=new Map(),key=p=>Math.floor(p.y)*30+Math.floor(p.x);parents.set(key(start),null);
   let best=start;
   for(let i=0;i<queue.length;i++){
@@ -90,7 +90,7 @@ function createRaidPreview(level=3,random=Math.random){
   else if(!target.visualOnly)damage(target,config.damage);
  }
  function start(){
-  if(sim.level<3||['arrival','battle'].includes(sim.phase))return false;
+  if(sim.level<3||['arrival','battle','retreat'].includes(sim.phase))return false;
   sim.phase='arrival';sim.enemies=[];sim.boats=[];sim.repair=null;sim.message='Barcos inimigos se aproximando!';
   const count=Math.min(30,5+sim.level*2+Math.floor(random()*4));
   // Pick only coast sites with three clear landing positions; keep boats separated.
@@ -118,7 +118,30 @@ function createRaidPreview(level=3,random=Math.random){
   previousDocks=sim.boats.map(boat=>({...boat.dock}));
   return true;
  }
- function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];effect('dust',sim.player);assign(sim.player,'pawn');Object.assign(sim.player,{dead:false,path:[],attack:0,attackDuration:0,cooldown:0,moving:false,working:false,animTime:0,animation:'idle',respawnUntil:0});sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Clique nas construções danificadas para reconstruí-las.';}
+ function resetPlayer(){effect('dust',sim.player);assign(sim.player,'pawn');Object.assign(sim.player,{dead:false,path:[],attack:0,attackDuration:0,cooldown:0,moving:false,working:false,animTime:0,animation:'idle',respawnUntil:0});}
+ function retreat(){
+  sim.phase='retreat';sim.shots=[];sim.repair=null;resetPlayer();
+  sim.message='A vila foi saqueada. Os invasores estão voltando aos barcos!';
+  for(const boat of sim.boats){boat.returned=[];boat.escapeDistance=0;boat.escapeWait=0;}
+  for(const enemy of sim.enemies){enemy.attack=0;enemy.path=[];enemy.repath=0;}
+ }
+ function retreatTick(dt){
+  for(const enemy of sim.enemies.filter(e=>e.hp>0&&!e.embarked)){
+   const boat=enemy.boat;if(!boat)continue;
+   const shore={x:boat.dock.landX,y:boat.dock.landY};
+   if(distance(enemy,shore)<=1.2){
+    effect('dust',enemy);effect('dust',boat);enemy.embarked=true;enemy.hidden=true;enemy.moving=false;enemy.path=[];
+    boat.returned.push(enemy.role);boat.escapeWait=.65;
+   }else move(enemy,shore,enemy.speed,dt);
+  }
+  for(const boat of sim.boats){
+   if(sim.enemies.some(e=>e.boat===boat&&e.hp>0&&!e.embarked))continue;
+   boat.escapeWait=Math.max(0,boat.escapeWait-dt);if(boat.escapeWait>0)continue;
+   const step=2.2*dt;boat.x+=boat.dock.nx*step;boat.y+=boat.dock.ny*step;boat.escapeDistance+=step;
+  }
+  if(sim.boats.every(b=>b.escapeDistance>=7)){end();sim.message='Os invasores fugiram. As construções destruídas foram perdidas.';}
+ }
+ function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];if(sim.player.role!=='pawn')resetPlayer();sim.nextRaid=600+random()*600;sim.message='Ataque encerrado. Clique nas construções danificadas para reconstruí-las.';}
  function needsRepair(b){return !!b&&!b.protected&&!b.ruined&&(b.hp<b.maxHp||b.resident?.dead);}
  function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;b.underAttack=0;b.lastHit=null;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.hidden=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}effect('dust',base(b));}
  function repairWith(actor,b,dt){
@@ -129,6 +152,7 @@ function createRaidPreview(level=3,random=Math.random){
   if(b.repairTime>=6){restore(b);b.repairTime=0;return true;}return false;
  }
  function interact(b){
+  if(sim.phase==='retreat')return 'unavailable';
   if(b?.ruined)return 'unavailable';
   if(!b||distance(sim.player,{x:b.x+b.width/2,y:b.y+1})>3)return 'far';
   if(['battle','arrival'].includes(sim.phase)){
@@ -139,7 +163,7 @@ function createRaidPreview(level=3,random=Math.random){
   }
   return needsRepair(b)?'repair':'intact';
  }
- function orderRepair(b){if(['battle','arrival'].includes(sim.phase)||!needsRepair(b))return false;sim.repair=b;return true;}
+ function orderRepair(b){if(['battle','arrival','retreat'].includes(sim.phase)||!needsRepair(b))return false;sim.repair=b;return true;}
  function tick(dt,input={x:0,y:0}){
   sim.clock+=dt;
   for(const b of sim.buildings){
@@ -163,7 +187,7 @@ function createRaidPreview(level=3,random=Math.random){
      const i=boat.unloaded++,yellow=boat.roles[i]==='yellow',config=enemyTypes[yellow?'yellowGnome':'gnome'];
      const hp=Math.round(config.hp*(1+.15*(sim.level-1)));
      effect('dust',{x:boat.x+(i-1)*.45,y:boat.y-.15});effect('dust',land);
-     sim.enemies.push({...land,hidden:true,landing:{time:0},role:yellow?'yellow':'gnome',hp,maxHp:hp,damage:Math.round(config.damage*(1+.09*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
+     sim.enemies.push({...land,boat,hidden:true,landing:{time:0},role:yellow?'yellow':'gnome',hp,maxHp:hp,damage:Math.round(config.damage*(1+.09*(sim.level-1))),range:yellow?4:1,speed:config.speed,cooldown:0,attack:0,facing:1,dead:false});
     }
     boat.arrived=boat.unloaded===boat.passengers;
    }
@@ -211,7 +235,9 @@ function createRaidPreview(level=3,random=Math.random){
     const config=stats(a.role);if(distance(a,target)<=config.range)attack(a,target,config);else move(a,target,2.6,dt);
    }
    if(sim.phase==='battle'&&sim.enemies.every(e=>e.hp<=0))end();
-   else if(sim.phase==='battle'&&p.hp<=0&&sim.buildings.filter(b=>!b.protected).every(b=>b.ruined)){end();sim.message='A vila perdeu a batalha. As construções destruídas foram perdidas.';}
+   else if(sim.phase==='battle'&&sim.buildings.filter(b=>!b.protected).every(b=>b.ruined))retreat();
+  }else if(sim.phase==='retreat'){
+   retreatTick(dt);
   }else{
    if(sim.level>=3){sim.nextRaid-=dt;if(sim.nextRaid<=0)start();}
    if(sim.repair&&p.hp>0&&repairWith(p,sim.repair,dt))sim.repair=null;
