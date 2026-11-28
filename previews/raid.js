@@ -14,7 +14,8 @@
   const size=image.height,count=Math.floor(image.width/size);frame=((frame%count)+count)%count;
   ctx.save();ctx.translate(x*32,y*32);ctx.scale(facing,1);
   // Fixed feet anchor; exclude the projectile already baked into the source sheet.
-  ctx.drawImage(image,frame*size,0,120,size,-58*scale,-123*scale,120*scale,size*scale);ctx.restore();
+  const crop=image===images.yellowStrike&&[9,10].includes(frame%12)?104:120;
+  ctx.drawImage(image,frame*size,0,crop,size,-58*scale,-123*scale,crop*scale,size*scale);ctx.restore();
  }
  function actor(a){if(a.hp<=0||a.hidden)return;let image,frame=Math.floor(sim.clock*(a.moving?12:8));
   if(a.role==='gnome'||a.role==='yellow'){image=images[(a.role==='yellow'?'yellow':'gnome')+(a.attack>0?'Strike':a.moving?'Run':'Idle')];if(a.attack>0)frame=Math.min(a.role==='yellow'?11:6,Math.floor((1-a.attack/(a.attackDuration||.38))*(a.role==='yellow'?12:7)));}

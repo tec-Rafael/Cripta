@@ -296,7 +296,8 @@ function createScene(canvas, images, reducedMotion) {
           ctx.scale(item.facing*enemyScale,enemyScale);
           if(item.kind==='yellowGnome'){
             // Keep the actor centered; omit the projectile already baked into the GIF.
-            ctx.drawImage(sheet,frame*size,0,120,size,-58,-size/2-27,120,size);
+            const crop=attacking&&[9,10].includes(frame%12)?104:120;
+            ctx.drawImage(sheet,frame*size,0,crop,size,-58,-size/2-27,crop,size);
           }else ctx.drawImage(sheet,frame*size,0,size,size,-size/2,-size/2-27,size,size);
           ctx.fillStyle='#321e23';ctx.fillRect(-17,-62,34,5);
           ctx.fillStyle='#df7157';ctx.fillRect(-16,-61,32*item.hp/config.hp,3);
