@@ -118,7 +118,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
    riders.forEach((role,i)=>{ctx.save();const x=m+boat.x*t+(i-1)*28,y=m+boat.y*t-10;ctx.translate(x,y);ctx.scale(.65,.65);drawActor(ctx,img,{role,hp:1,x:0,y:0,facing:1},0,0);ctx.restore();});
   }),kind:'raidBoat'});
   result.push(...fireNodes);
-  for(const e of sim.effects)result.push(node(e,(ctx,img,m,t)=>{const sh=img[e.kind==='explosion'?'raidExplosion':e.kind],size=sh.height,frame=Math.min(sh.width/size-1,Math.floor(e.time/e.duration*(sh.width/size))),scale=e.kind==='monkEffect'?.375:e.kind==='explosion'?.65:1;ctx.drawImage(sh,frame*size,0,size,size,m+e.x*t-size*scale/2,m+e.y*t-size*scale,size*scale,size*scale);}));
+  for(const e of sim.effects)result.push({...node(e,(ctx,img,m,t)=>{const sh=img[e.kind==='explosion'?'raidExplosion':e.kind],size=sh.height,frame=Math.min(sh.width/size-1,Math.floor(e.time/e.duration*(sh.width/size))),scale=e.water?1:e.kind==='monkEffect'?.375:e.kind==='explosion'?.65:1;ctx.drawImage(sh,frame*size,0,size,size,m+e.x*t-size*scale/2,m+e.y*t-size*scale,size*scale,size*scale);}),kind:e.water?'raidBoat':'raidActor'});
   for(const shot of sim.shots)if(shot.time>=shot.delay&&shot.kind!=='magic')result.push(node(shot,(ctx,img,m,t)=>{if(shot.kind==='arrow')ctx.drawImage(img.arrow,m+shot.x*t-16,m+shot.y*t-35,32,32);else{ctx.fillStyle='#615b43';ctx.beginPath();ctx.arc(m+shot.x*t,m+shot.y*t-12,6,0,Math.PI*2);ctx.fill();}}));
   return result;
  }

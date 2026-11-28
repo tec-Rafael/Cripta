@@ -149,7 +149,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   }
   if(sim.boats.every(b=>b.escapeDistance>=7)){end();sim.message='';}
  }
- function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];if(sim.player.role!=='pawn')resetPlayer();sim.nextRaid=300+random()*300;sim.message='';}
+ function end(victory=false){if(victory)for(const boat of sim.boats)sim.effects.push({kind:'explosion',x:boat.x,y:boat.y,time:0,duration:1,water:true});for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];if(sim.player.role!=='pawn')resetPlayer();sim.nextRaid=300+random()*300;sim.message='';}
  function needsRepair(b){return !!b&&!b.protected&&!b.ruined&&(b.hp<b.maxHp||b.resident?.dead);}
  function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;b.underAttack=0;b.lastHit=null;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.hidden=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}options.onRestore?.(b);effect('dust',base(b));}
  function repairWith(actor,b,dt){
@@ -242,7 +242,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
     const target=sim.enemies.filter(e=>e.hp>0&&!e.landing).sort((x,y)=>distance(x,a)-distance(y,a))[0];if(!target)continue;
     const config=stats(a.role);if(distance(a,target)<=config.range)attack(a,target,config);else move(a,target,2.6,dt);
    }
-   if(sim.phase==='battle'&&sim.enemies.every(e=>e.hp<=0))end();
+   if(sim.phase==='battle'&&sim.enemies.every(e=>e.hp<=0))end(true);
    else if(sim.phase==='battle'&&sim.buildings.filter(b=>!b.protected).every(b=>b.ruined))retreat();
   }else if(sim.phase==='retreat'){
    retreatTick(dt);

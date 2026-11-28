@@ -206,3 +206,12 @@ test('church monk can be killed and stays dead during the raid',()=>{
  s.tick(.05);assert.equal(monk.hp,0);assert.equal(monk.dead,true);assert.ok(s.effects.some(e=>e.kind==='dust'&&e.x===monk.x));
  for(let i=0;i<20;i++)s.tick(.05);assert.equal(monk.hp,0);
 });
+
+test('victory explodes each boat once and clears the fleet',()=>{
+ const s=setup();s.start();const positions=s.boats.map(b=>({x:b.x,y:b.y}));s.phase='battle';s.enemies=[];s.tick(.05);
+ assert.equal(s.phase,'repair');assert.equal(s.boats.length,0);
+ const blasts=s.effects.filter(e=>e.kind==='explosion'&&e.water);assert.equal(blasts.length,positions.length);
+ positions.forEach((p,i)=>{assert.equal(blasts[i].x,p.x);assert.equal(blasts[i].y,p.y);});
+ s.tick(.05);assert.equal(s.effects.filter(e=>e.water).length,positions.length);
+ for(let i=0;i<25;i++)s.tick(.05);assert.equal(s.effects.filter(e=>e.water).length,0);
+});

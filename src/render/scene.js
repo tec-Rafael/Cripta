@@ -94,10 +94,9 @@ function createScene(canvas, images, reducedMotion) {
       canvas.width = w; canvas.height = h; ctx.imageSmoothingEnabled = false;
     }
     const world = SIZE * TILE + MARGIN * 2;
-    const offset = (feet, span) => span >= world ? (world - span) / 2 :
-      Math.max(0, Math.min(world - span, MARGIN + feet*TILE - span/2));
+    const offset = (feet, span) => MARGIN + feet*TILE - span/2;
     ctx.setTransform(1,0,0,1,0,0);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle='#47aba9';ctx.fillRect(0,0,canvas.width,canvas.height);
     let cameraX = Math.round(offset(pawn.x,w)), cameraY = Math.round(offset(pawn.depth(map),h));
     const placing=map.construction?.job?.phase==='placing';
     if(placing){
@@ -125,12 +124,12 @@ function createScene(canvas, images, reducedMotion) {
     canvas.panPlacement=(dx,dy)=>{
       if(!placing)return;
       const bounds=canvas.getBoundingClientRect();
-      placementCamera.targetX=Math.max(0,Math.min(Math.max(0,world-w),placementCamera.targetX-dx*w/bounds.width*.55));
-      placementCamera.targetY=Math.max(0,Math.min(Math.max(0,world-h),placementCamera.targetY-dy*h/bounds.height*.55));
+      placementCamera.targetX=Math.max(MARGIN-w/2,Math.min(world-MARGIN-w/2,placementCamera.targetX-dx*w/bounds.width*.55));
+      placementCamera.targetY=Math.max(MARGIN-h/2,Math.min(world-MARGIN-h/2,placementCamera.targetY-dy*h/bounds.height*.55));
     };
     canvas.worldToScreen=point=>{
       const x=Math.floor(point.x),y=Math.floor(point.y);
-      return {x:MARGIN+point.x*TILE-cameraX,y:MARGIN+(point.y-mountainHeight(map,x,y,point.x-x))*TILE-cameraY};
+      return {x:MARGIN+point.x*TILE-cameraX,y:MARGIN+(point.y-(map.heights[y]?.[x]===undefined?0:mountainHeight(map,x,y,point.x-x)))*TILE-cameraY};
     };
     canvas.screenToWorld=point=>({x:(point.x+cameraX-MARGIN)/TILE,y:(point.y+cameraY-MARGIN)/TILE});
     ctx.translate(-cameraX, -cameraY);
@@ -143,12 +142,12 @@ function createScene(canvas, images, reducedMotion) {
     };
     ctx.strokeStyle = '#c0f0dc32';
     ctx.lineWidth = 2;
-    for (let i = 0; i < 60; i++) {
-      const x = (i * 173 + 21) % world;
-      const y = (i * 317 + 40) % world;
-      if (inside(map.surface, Math.floor((x-MARGIN)/TILE), Math.floor((y-MARGIN)/TILE))) continue;
-      const sway = Math.sin(tick * .13 + i) * 4;
-      ctx.beginPath(); ctx.moveTo(x+sway,y); ctx.lineTo(x+9+sway,y-3); ctx.lineTo(x+15+sway,y-3); ctx.stroke();
+    // Repeat water details over the visible ocean, including outside the island grid.
+    for(let gy=Math.floor(cameraY/180)-1;gy<=Math.ceil((cameraY+h)/180);gy++)for(let gx=Math.floor(cameraX/180)-1;gx<=Math.ceil((cameraX+w)/180);gx++){
+      const seed=Math.abs(Math.sin(gx*127.1+gy*311.7)),x=gx*180+seed*100,y=gy*180+seed*73;
+      if(inside(map.surface,Math.floor((x-MARGIN)/TILE),Math.floor((y-MARGIN)/TILE)))continue;
+      const sway=Math.sin(tick*.13+gx+gy)*4;
+      ctx.beginPath();ctx.moveTo(x+sway,y);ctx.lineTo(x+9+sway,y-3);ctx.lineTo(x+15+sway,y-3);ctx.stroke();
     }
     // Foam is drawn under the shore so only its outer rim remains visible.
     for (let y = view.top; y < view.bottom; y++) for (let x = view.left; x < view.right; x++) {
