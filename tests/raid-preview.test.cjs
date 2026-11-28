@@ -152,8 +152,8 @@ test('victory resets every combat class to idle Pawn with Dust',()=>{
  }
 });
 
-test('transformed player attacks without nearby enemies while respecting cooldown and range',()=>{
- for(const role of ['knight','lancer','archer','monk']){
+test('melee player attacks without nearby enemies while respecting cooldown and range',()=>{
+ for(const role of ['knight','lancer']){
   const s=setup();s.phase='arrival';s.player.role=role;
   const far={role:'gnome',x:28,y:20,hp:100,landing:{time:0}};s.enemies=[far];
   s.playerAttack(far);assert.ok(s.player.attack>0);assert.ok(s.player.cooldown>0);assert.equal(far.hp,100);
@@ -161,4 +161,16 @@ test('transformed player attacks without nearby enemies while respecting cooldow
   if(role==='archer'||role==='monk'){assert.equal(shots,1);assert.equal(s.shots[0].target.visualOnly,true);}
  }
  const s=setup();s.phase='arrival';s.playerAttack();assert.equal(s.player.attack,0);
+});
+
+test('ranged classes require an explicitly clicked living enemy within range',()=>{
+ for(const role of ['archer','monk']){
+  const s=setup();s.phase='battle';s.player.role=role;
+  const near={role:'gnome',x:s.player.x+1,y:s.player.y,hp:100},far={role:'gnome',x:28,y:20,hp:100};s.enemies=[near,far];
+  s.playerAttack();assert.equal(s.shots.length,0);assert.equal(s.player.attack,0);
+  s.playerAttack(far);assert.equal(s.shots.length,0);
+  near.hp=0;s.playerAttack(near);assert.equal(s.shots.length,0);
+  near.hp=100;near.landing={};s.playerAttack(near);assert.equal(s.shots.length,0);
+  near.landing=null;s.playerAttack(near);assert.equal(s.shots.length,1);assert.equal(s.shots[0].target,near);assert.ok(s.player.attack>0);
+ }
 });

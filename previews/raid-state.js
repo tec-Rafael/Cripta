@@ -246,6 +246,7 @@ function createRaidPreview(level=3,random=Math.random){
   if(!['arrival','battle'].includes(sim.phase)||player.hp<=0||player.role==='pawn')return;
   const config=stats(player.role);
   const valid=enemy=>enemy&&sim.enemies.includes(enemy)&&enemy.hp>0&&!enemy.landing&&distance(enemy,player)<=config.range;
+  if(['archer','monk'].includes(player.role)&&!valid(target))return;
   if(!valid(target))target=sim.enemies.filter(valid).sort((a,b)=>distance(a,player)-distance(b,player))[0];
   attack(player,target,config);
  }
