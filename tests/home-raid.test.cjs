@@ -6,7 +6,7 @@ test('real home map supports coastal raids, class switching, destruction and ren
  const map=MapGenerator.generateHome();map.name='Lar';map.dry=map.land.map((row,y)=>row.map((v,x)=>v&&!map.pools[y][x]));
  const house={kind:'house',model:'Monastery',color:'Blue',x:map.spawn.x+4,y:map.spawn.y,hill:0};
  map.decorations.push(house);
- const pawn={...map.spawn,facing:1,relocate(x,y){this.x=x;this.y=y;},face(x){this.facing=x;},pause(){},setCharacter(id){this.character=id;},spawn(m){this.x=m.spawn.x;this.y=m.spawn.y;}};
+ const pawn={...map.spawn,facing:1,setRepairWork(time){this.repairTime=time;},relocate(x,y){this.x=x;this.y=y;},face(x){this.facing=x;},pause(){},setCharacter(id){this.character=id;},spawn(m){this.x=m.spawn.x;this.y=m.spawn.y;}};
  const lost=[],cleared=[],messages=[];
  const raid=createHomeRaid(map,pawn,{level:()=>3,inventory:{stop(){}},construction:{saveRaidState(){},destroyByRaid(h){lost.push(h);map.decorations=map.decorations.filter(b=>b!==h);}},warehouse:{clear(h){cleared.push(h);}},notify:t=>messages.push(t)});
  map.raid=raid;globalThis.started=raid.start();globalThis.messages=messages;
@@ -29,7 +29,7 @@ test('real home map supports coastal raids, class switching, destruction and ren
  for(const n of c.raid.nodes())n.drawRaid(fireCtx,images,64,64);assert.ok(fireFrames.length>0);assert.notEqual(fireFrames[0],firstFire);
  assert.equal(c.raid.sim.orderRepair(building),true);
  let worked=false;const workTimes=[];
- for(let i=0;i<2400&&c.raid.repairing;i++){c.raid.update(.05);worked ||= c.raid.sim.player.working;if(c.raid.sim.player.working)workTimes.push(c.raid.sim.player.workTime);}
+ for(let i=0;i<2400&&c.raid.repairing;i++){c.raid.update(.05);worked ||= c.raid.sim.player.working;if(c.raid.sim.player.working)workTimes.push(c.raid.sim.player.workTime);assert.equal(c.pawn.repairTime,c.raid.sim.player.working?c.raid.sim.player.workTime:null);}
  assert.ok(workTimes.length>2);assert.ok(workTimes.every((t,i)=>i===0||t>workTimes[i-1]));assert.equal(worked,true);assert.equal(c.raid.repairing,false);assert.equal(building.hp,60);assert.equal(building.fire,0);assert.equal(building.source.raidFire,false);assert.equal(c.raid.sim.player.working,false);
  c.raid.sim.destroy(building);assert.ok(!c.map.decorations.includes(building.source));
 });
@@ -42,4 +42,19 @@ test('boat hull docks against every coast and rejects neighboring land',()=>{
   assert.equal(c.raidBoatFitsWater(map,d.x-nx*.2,d.y-ny*.2),false);
   for(let n=0;n<=8;n+=.25)assert.ok(c.raidBoatFitsWater(map,d.x+nx*n,d.y+ny*n));
  }
+});
+
+test('repair renders the original Pawn hammer animation and returns to idle',()=>{
+ const c=vm.createContext({mountainHeight:()=>0});
+ for(const f of ['src/actors/pawn-animation.js','src/actors/pawn.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
+ const pawn=c.createPawn({stop(){},direction:[0,0]});
+ pawn.spawn({spawn:{x:2,y:2}});pawn.setCharacter('pawn');
+ const hammer={width:1152,height:192},idle={width:1152,height:192};
+ const images={pawnBuild:hammer,pawnIdle:idle},calls=[];
+ const ctx={save(){},restore(){},translate(){},scale(){},drawImage(...args){calls.push(args);}};
+ for(const t of [.01,.15,.25,.35,.45,.55,.65]){pawn.setRepairWork(t);pawn.draw(ctx,images,{},0,64);}
+ assert.ok(calls.every(call=>call[0]===hammer));
+ assert.equal(new Set(calls.map(call=>call[1])).size,6);
+ pawn.setRepairWork(null);pawn.draw(ctx,images,{},0,64);
+ assert.equal(calls.at(-1)[0],idle);
 });

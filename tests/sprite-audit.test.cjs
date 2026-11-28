@@ -58,7 +58,8 @@ test('raid actors, passengers, spell targeting and repair rendering use valid sp
  const target=s.enemies[0];s.effects=[{kind:'monkEffect',target,x:0,y:0,time:.1,duration:.65}];target.x+=1;
  assert.equal(raid.nodes().filter(n=>n.x===target.x&&n.y===target.y).length,2);
  s.end();const b=s.buildings.find(b=>!b.protected);b.hp=10;s.orderRepair(b);
- assert.equal(raid.nodes().filter(n=>n.kind==='raidActor').length,1+s.effects.length);
+ // Repair uses the real Pawn; the raid must not draw a duplicate actor.
+ assert.equal(raid.nodes().filter(n=>n.kind==='raidActor').length,s.effects.length);
 });
 test('HTML and stylesheet image references exist locally',()=>{
  const path=require('node:path');

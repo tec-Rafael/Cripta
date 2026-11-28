@@ -66,7 +66,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   }
   if(!active()){
    if(sim&&!sim.repair){sim.clock+=dt;sim.effects=sim.effects.filter(e=>(e.time+=dt)<e.duration);}
-   if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.relocate(p.x,p.y);pawn.face(p.facing);if(!sim.repair){p.working=false;pawn.pause();}}
+   if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.relocate(p.x,p.y);pawn.face(p.facing);pawn.setRepairWork(p.working?p.workTime:null);if(!sim.repair){p.working=false;pawn.pause();}}
    if(level()>=3&&!construction.job&&!sim?.repair){timer-=dt;if(timer<=0){timer=300+Math.random()*300;start();}}
    return;
   }
@@ -112,7 +112,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   const fireNodes=[];
   for(const b of fires)for(let i=0;i<b.width;i++)fireNodes.push(node({x:b.x+i+.5,y:b.y+1},(ctx,img,m,t)=>{const sh=img.raidFire;ctx.drawImage(sh,Math.floor(visualClock*10+i)%8*64,0,64,64,m+(b.x+i)*t,m+(b.y-1)*t,64,128);}));
   if(!sim)return fireNodes;
-  const result=(active()?[sim.player,...sim.allies,...sim.enemies]:sim.repair?[sim.player]:[]).filter(a=>a.hp>0&&!a.hidden).map(a=>node(a,(ctx,img,m,t)=>drawActor(ctx,img,a,m,t)));
+  const result=(active()?[sim.player,...sim.allies,...sim.enemies]:[]).filter(a=>a.hp>0&&!a.hidden).map(a=>node(a,(ctx,img,m,t)=>drawActor(ctx,img,a,m,t)));
   for(const boat of sim.boats)if(!(boat.escapeDistance>=7))result.push({...node(boat,(ctx,img,m,t)=>{
    ctx.drawImage(img.raidBoat,Math.floor(sim.clock*10)%24*158,0,158,128,m+boat.x*t-80,m+boat.y*t-70,158,128);
    const riders=sim.phase==='retreat'?boat.returned||[]:boat.arrived?[]:boat.roles.slice(boat.unloaded);
