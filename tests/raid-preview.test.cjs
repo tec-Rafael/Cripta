@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 function setup(level=3){const c=vm.createContext({});for(const file of ['src/world/encounter.js','src/world/raid-simulation.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);return c.createRaidPreview(level,()=>.5);}
 test('raids start at level three, arrive by boat and scale with level',()=>{
- const low=setup(2);assert.equal(low.start(),false);assert.equal(low.nextRaid,900);
+ const low=setup(2);assert.equal(low.start(),false);assert.equal(low.nextRaid,450);
  const s=setup();assert.equal(s.allies.length,5);assert.equal(s.start(),true);assert.ok(s.boats.length>0);
  for(let i=0;i<200&&s.phase==='arrival';i++)s.tick(.05);
  assert.equal(s.phase,'battle');assert.ok(s.enemies.some(e=>e.role==='yellow'));assert.ok(s.enemies.every(e=>e.role!=='bear'));
@@ -21,7 +21,7 @@ test('class switching uses dust, monastic defenders cause damage, end returns pl
  assert.equal(s.interact(b),'changed');assert.equal(s.player.role,'monk');assert.ok(s.effects.some(e=>e.kind==='dust'));
  s.phase='battle';s.boats=[];s.enemies=[{role:'gnome',x:s.player.x+1,y:s.player.y,hp:50,damage:0,range:1,speed:0,cooldown:10}];
  s.playerAttack(s.enemies[0]);for(let i=0;i<18;i++)s.tick(.05);assert.ok(s.enemies[0].hp<50);
- s.end();assert.equal(s.player.role,'pawn');assert.ok(s.nextRaid>=600&&s.nextRaid<=1200);
+ s.end();assert.equal(s.player.role,'pawn');assert.ok(s.nextRaid>=300&&s.nextRaid<=600);
 });
 test('only the player can rebuild after the raid',()=>{
  const s=setup(),b=s.buildings.find(b=>b.model==='Archery');b.hp=10;s.end();
@@ -103,10 +103,10 @@ test('yellow sprite loops remain in bounds and release matches the firing frame'
  assert.equal(c.raidYellowFrame({attack:.001,attackDuration:1.45},24),11);
 });
 
-test('encounters use random 10–20 minute delays, are level gated and have stronger waves',()=>{
+test('encounters use random 5–10 minute delays, are level gated and have stronger waves',()=>{
  const c=vm.createContext({});for(const file of ['src/world/encounter.js','src/world/raid-simulation.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
  const low=c.createRaidPreview(2,()=>0);low.nextRaid=.01;low.tick(.05);assert.equal(low.phase,'peace');
- for(const roll of [0,.99]){const s=c.createRaidPreview(3,()=>roll);assert.equal(s.nextRaid,600+roll*600);s.nextRaid=.01;s.tick(.05);assert.equal(s.phase,'arrival');assert.ok(s.boats.reduce((n,b)=>n+b.passengers,0)>=4);s.end();assert.equal(s.nextRaid,600+roll*600);}
+ for(const roll of [0,.99]){const s=c.createRaidPreview(3,()=>roll);assert.equal(s.nextRaid,300+roll*300);s.nextRaid=.01;s.tick(.05);assert.equal(s.phase,'arrival');assert.ok(s.boats.reduce((n,b)=>n+b.passengers,0)>=4);s.end();assert.equal(s.nextRaid,300+roll*300);}
 });
 
 test('raiders spread among random targets and abandon destroyed buildings',()=>{

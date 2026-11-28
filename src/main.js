@@ -301,7 +301,6 @@ function render(time) {
   canvas.classList.toggle('building-unavailable',Boolean(!buildingReady&&hoverPointer&&adventure.clickableBuilding(map,canvas,hoverPointer,false)));
 }
 
-el('test-home-raid').onclick=()=>{el('preferences').close();if(map.name!=='Lar'){notifyBattle('Volte ao Lar para testar uma invasão.');return;}if(progression.state.level<3){notifyBattle('As invasões começam no nível 3.');return;}map.raid?.start();};
 async function start() {
   try {
     drawScene = createScene(canvas, await loadImages(), {get matches(){return reducedMotion.matches||el('quiet-world').checked;}});

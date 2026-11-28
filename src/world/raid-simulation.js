@@ -13,7 +13,7 @@ function raidYellowFrame(actor,frameCount,time=0){
 function createRaidPreview(level=3,random=Math.random,options={}){
  const roles={House1:'pawn',House2:'pawn',House3:'pawn',Monastery:'monk',Archery:'archer',Barracks:'lancer',Castle:'knight'};
  let previousDocks=[];
- const sim={level,phase:'peace',clock:0,nextRaid:600+random()*600,boats:[],enemies:[],allies:[],effects:[],shots:[],message:'Explore o Lar. Clique em Iniciar ataque para testar.',buildings:[],player:{x:12,y:10,role:'pawn',color:'Black',hp:20,maxHp:20,facing:1,moving:false,attack:0,cooldown:0},repair:null};
+ const sim={level,phase:'peace',clock:0,nextRaid:300+random()*300,boats:[],enemies:[],allies:[],effects:[],shots:[],message:'',buildings:[],player:{x:12,y:10,role:'pawn',color:'Black',hp:20,maxHp:20,facing:1,moving:false,attack:0,cooldown:0},repair:null};
  const layouts=options.layouts||[['House1','Black',11,7,true],['Tower','Black',6,5,true],['House1','Blue',9,13,false],['House3','Yellow',17,14,false],['Monastery','Blue',16,7,false],['Archery','Red',23,8,false],['Barracks','Purple',22,16,false],['Castle','Yellow',8,19,false]];
  const widths={House1:2,House3:2,Tower:2,Monastery:3,Archery:3,Barracks:3,Castle:5};
  const stats=role=>role==='pawn'?{hp:20,damage:0,range:0,interval:1}:scaledClass(role,sim.level);
@@ -98,7 +98,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
  function start(){
   if(options.canStart&&!options.canStart())return false;
   if(sim.level<3||['arrival','battle','retreat'].includes(sim.phase))return false;
-  sim.phase='arrival';sim.enemies=[];sim.boats=[];sim.repair=null;sim.message='Barcos inimigos se aproximando!';
+  sim.phase='arrival';sim.enemies=[];sim.boats=[];sim.repair=null;sim.message='';
   const count=Math.min(14,3+Math.floor(sim.level/2)+Math.floor(random()*3));
   // Pick only coast sites with three clear landing positions; keep boats separated.
   const coast=[];
@@ -129,7 +129,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
  function resetPlayer(){effect('dust',sim.player);assign(sim.player,'pawn');Object.assign(sim.player,{dead:false,path:[],attack:0,attackDuration:0,cooldown:0,moving:false,working:false,animTime:0,animation:'idle',respawnUntil:0});}
  function retreat(){
   sim.phase='retreat';sim.shots=[];sim.repair=null;resetPlayer();
-  sim.message='A vila foi saqueada. Os invasores estão voltando aos barcos!';
+  sim.message='';
   for(const boat of sim.boats){boat.returned=[];boat.escapeDistance=0;boat.escapeWait=0;}
   for(const enemy of sim.enemies){enemy.attack=0;enemy.path=[];enemy.repath=0;}
  }
@@ -149,7 +149,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   }
   if(sim.boats.every(b=>b.escapeDistance>=7)){end();sim.message='';}
  }
- function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];if(sim.player.role!=='pawn')resetPlayer();sim.nextRaid=600+random()*600;sim.message='';}
+ function end(){for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];if(sim.player.role!=='pawn')resetPlayer();sim.nextRaid=300+random()*300;sim.message='';}
  function needsRepair(b){return !!b&&!b.protected&&!b.ruined&&(b.hp<b.maxHp||b.resident?.dead);}
  function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;b.underAttack=0;b.lastHit=null;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.hidden=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}options.onRestore?.(b);effect('dust',base(b));}
  function repairWith(actor,b,dt){
@@ -205,7 +205,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
     enemy.hidden=l.time<.28;enemy.moving=false;
     if(l.time>=.65){enemy.landing=null;enemy.hidden=false;}
    }
-   if(sim.boats.every(b=>b.arrived)&&sim.enemies.every(e=>!e.landing)){sim.phase='battle';sim.message='Defenda a vila! Clique perto de um prédio para trocar de classe.';}
+   if(sim.boats.every(b=>b.arrived)&&sim.enemies.every(e=>!e.landing)){sim.phase='battle';sim.message='';}
   }
   if(['arrival','battle'].includes(sim.phase)){
    for(const enemy of sim.enemies.filter(e=>e.hp>0&&!e.landing)){

@@ -10,12 +10,12 @@ function raidBoatDock(point,nx,ny){
 }
 /* Adapter for raids on the real, persistent home map. */
 function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}){
- let preparing=null,sim=null,timer=600+Math.random()*600,lastRole='pawn',visualClock=0;
+ let preparing=null,sim=null,timer=300+Math.random()*300,lastRole='pawn',visualClock=0;
  const active=()=>!!sim&&['arrival','battle','retreat'].includes(sim.phase);
  const homes=()=>map.decorations.filter(b=>b.kind==='house'||b.kind==='tower');
  function start(prepareOnly=false){
   if(preparing||active()||(!prepareOnly&&level()<3)||construction.job)return false;
-  preparing=prepare(prepareOnly);inventory.stop();pawn.pause();notify(prepareOnly?'Preparando reparo…':'Barcos se aproximando…');return true;
+  preparing=prepare(prepareOnly);inventory.stop();pawn.pause();return true;
  }
  function* prepare(prepareOnly=false){
   if(active()||(!prepareOnly&&level()<3)||construction.job)return false;
@@ -31,7 +31,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
    }
   }
   const buildings=homes();
-  if(!prepareOnly&&(!coast.length||!buildings.some(b=>b!==map.house&&b.kind!=='tower'&&b.color!=='Black'))){notify('Construa uma casa ou prédio para testar a defesa da vila.');return false;}
+  if(!prepareOnly&&(!coast.length||!buildings.some(b=>b!==map.house&&b.kind!=='tower'&&b.color!=='Black'))){return false;}
   const clearMap={...map,sheep:[]},standCache=new Map(),edgeCache=new Map(),goals=new Map();
   const clearStep=(a,b)=>{
    const centered=[a.x,a.y,b.x,b.y].every(v=>v%1===.5);
@@ -53,7 +53,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   Object.assign(sim.player,{x:pawn.x,y:pawn.y,facing:pawn.facing});
   if(prepareOnly){sim.phase='repair';return true;}
   if(!sim.start()){sim=null;return false;}
-  inventory.stop();pawn.pause();notify('Invasores se aproximando da ilha!');return true;
+  inventory.stop();pawn.pause();return true;
  }
  function update(dt){
   visualClock+=dt;
@@ -66,7 +66,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   if(!active()){
    if(sim&&!sim.repair){sim.clock+=dt;sim.effects=sim.effects.filter(e=>(e.time+=dt)<e.duration);}
    if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.spawn({...map,spawn:{x:p.x,y:p.y}});if(!sim.repair){p.working=false;pawn.pause();}}
-   if(level()>=3&&!construction.job&&!sim?.repair){timer-=dt;if(timer<=0){timer=600+Math.random()*600;start();}}
+   if(level()>=3&&!construction.job&&!sim?.repair){timer-=dt;if(timer<=0){timer=300+Math.random()*300;start();}}
    return;
   }
   const p=sim.player;const before={x:p.x,y:p.y};p.moving=Math.hypot(pawn.x-p.x,pawn.y-p.y)>.001;
@@ -74,7 +74,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   if(p.x!==pawn.x||p.y!==pawn.y)pawn.spawn({...map,spawn:{x:p.x,y:p.y}});
   p.moving=moving;p.animTime=(p.animTime||0)+(moving?dt:0);
   if(lastRole!==p.role){lastRole=p.role;pawn.setCharacter(p.role);showCharacterBanner(p.role);inventory.stop();}
-  if(!active()){for(const b of sim.buildings)if(!b.ruined){b.source.raidHp=b.hp;b.source.raidFire=!!b.fire;b.source.raidResidentDead=!!b.resident?.dead;if(b.resident){const n=map.npcs.find(n=>n.home===b.source);if(n){n.x=b.resident.x;n.y=b.resident.y;}}}construction.saveRaidState();timer=600+Math.random()*600;}
+  if(!active()){for(const b of sim.buildings)if(!b.ruined){b.source.raidHp=b.hp;b.source.raidFire=!!b.fire;b.source.raidResidentDead=!!b.resident?.dead;if(b.resident){const n=map.npcs.find(n=>n.home===b.source);if(n){n.x=b.resident.x;n.y=b.resident.y;}}}construction.saveRaidState();timer=300+Math.random()*300;}
  }
  function interact(canvas,event){
   if(preparing)return true;

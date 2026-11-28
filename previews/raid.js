@@ -59,7 +59,7 @@
    }else sprite(image,e.x,e.y,frame,e.kind==='explosion'?.65:1);
   }
  }
- $('start').onclick=()=>sim.start();$('finish').onclick=()=>{if(['arrival','battle','retreat'].includes(sim.phase))sim.end();};$('reset').onclick=reset;$('level').onchange=reset;
+ $('finish').onclick=()=>{if(['arrival','battle','retreat'].includes(sim.phase))sim.end();};$('reset').onclick=reset;$('level').onchange=reset;
  $('ruins').onclick=()=>{sim.end();sim.destroy(sim.buildings.find(b=>b.model==='House3'));sim.message='Armazém destruído, estoque zerado. A construção explodiu e foi removida, sem possibilidade de reconstrução.';};
  $('confirm').onclick=()=>{sim.orderRepair(repairTarget);$('repair').close();};$('cancel').onclick=()=>$('repair').close();
  window.addEventListener('keydown',e=>{if(e.target.matches('select,button')||$('repair').open)return;if(['KeyW','KeyA','KeyS','KeyD','KeyJ'].includes(e.code)){e.preventDefault();keys.add(e.code);}if(e.code==='KeyJ')sim.playerAttack();});window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',()=>{keys.clear();touch={x:0,y:0};});
@@ -74,7 +74,7 @@
   if(!document.hidden&&!$('repair').open){const x=touch.x||(keys.has('KeyD')?1:keys.has('KeyA')?-1:0),y=x?0:touch.y||(keys.has('KeyS')?1:keys.has('KeyW')?-1:0);sim.tick(dt,{x,y});if(keys.has('KeyJ'))sim.playerAttack();}
   draw();const active=['arrival','battle','retreat'].includes(sim.phase);$('alert').hidden=!active;$('hero').textContent=names[sim.player.role];$('health').textContent='Vida '+sim.player.hp+'/'+sim.player.maxHp;$('count').textContent='Inimigos: '+sim.enemies.filter(e=>e.hp>0).length+' · Aliados: '+sim.allies.filter(a=>a.hp>0).length;
   const stock=sim.buildings.find(b=>b.stock).stock;$('stock').textContent='Armazém: '+Object.values(stock).join(' / ');
-  $('status').textContent=sim.message;$('timer').textContent='Próximo: '+Math.ceil(sim.nextRaid/60)+' min';$('start').disabled=active||sim.level<3;$('finish').disabled=!active;requestAnimationFrame(frame);
+  $('status').textContent=sim.message;$('timer').textContent=(sim.level<3?'Disponível a partir do nível 3':'Próximo: '+Math.ceil(sim.nextRaid/60)+' min');$('finish').disabled=!active;requestAnimationFrame(frame);
  }requestAnimationFrame(frame);
  }catch(error){$('status').textContent='Erro: '+error.message;console.error(error);}
 })();
