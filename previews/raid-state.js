@@ -82,10 +82,12 @@ function createRaidPreview(level=3,random=Math.random){
   }
  }
  function attack(actor,target,config){
-  if(actor.cooldown>0||!target||target.hp<=0&&!target.model)return;
+  if(actor.cooldown>0||actor.attack>0)return;
+  if(!target&&actor===sim.player)target={x:actor.x+actor.facing*config.range,y:actor.y,hp:1,visualOnly:true};
+  if(!target||target.hp<=0&&!target.model)return;
   actor.cooldown=config.interval||1;actor.attackDuration=actor.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact+enemyTypes.yellowGnome.rest):actor.role==='monk'?.8:.38;actor.attack=actor.attackDuration;actor.facing=Math.sign(target.x-actor.x)||actor.facing;
   if(config.range>2)sim.shots.push({x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,source:actor,target,damage:config.damage,time:0,delay:actor.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact):actor.role==='monk'?.35:.18,duration:.4,kind:actor.role==='monk'?'magic':actor.role==='yellow'?'acorn':'arrow'});
-  else damage(target,config.damage);
+  else if(!target.visualOnly)damage(target,config.damage);
  }
  function start(){
   if(sim.level<3||['arrival','battle'].includes(sim.phase))return false;
@@ -234,11 +236,19 @@ function createRaidPreview(level=3,random=Math.random){
    if(t>=1){
     if(s.kind==='magic')effect('monkEffect',s.target);
     const current=s.target.model?base(s.target):s.target;
-    if(s.kind!=='acorn'||distance(current,aim)<=enemyTypes.yellowGnome.radius)damage(s.target,s.damage);
+    if(!s.target.visualOnly&&(s.kind!=='acorn'||distance(current,aim)<=enemyTypes.yellowGnome.radius))damage(s.target,s.damage);
     return false;
    }return true;
   });
  }
- function playerAttack(target){if(!['arrival','battle'].includes(sim.phase)||sim.player.hp<=0||sim.player.role==='pawn')return;target=target||sim.enemies.filter(e=>e.hp>0&&!e.landing).sort((a,b)=>distance(a,sim.player)-distance(b,sim.player))[0];const config=stats(sim.player.role);if(target&&distance(target,sim.player)<=config.range)attack(sim.player,target,config);}
+ function playerAttack(target){
+  const player=sim.player;
+  if(!['arrival','battle'].includes(sim.phase)||player.hp<=0||player.role==='pawn')return;
+  const config=stats(player.role);
+  const valid=enemy=>enemy&&sim.enemies.includes(enemy)&&enemy.hp>0&&!enemy.landing&&distance(enemy,player)<=config.range;
+  if(!valid(target))target=sim.enemies.filter(valid).sort((a,b)=>distance(a,player)-distance(b,player))[0];
+  attack(player,target,config);
+ }
+
  return Object.assign(sim,{tick,start,end,interact,orderRepair,playerAttack,destroy,needsRepair,walkable});
 }

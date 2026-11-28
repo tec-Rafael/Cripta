@@ -151,3 +151,14 @@ test('victory resets every combat class to idle Pawn with Dust',()=>{
   assert.ok(s.effects.some(e=>e.kind==='dust'&&e.x===s.player.x&&e.y===s.player.y));
  }
 });
+
+test('transformed player attacks without nearby enemies while respecting cooldown and range',()=>{
+ for(const role of ['knight','lancer','archer','monk']){
+  const s=setup();s.phase='arrival';s.player.role=role;
+  const far={role:'gnome',x:28,y:20,hp:100,landing:{time:0}};s.enemies=[far];
+  s.playerAttack(far);assert.ok(s.player.attack>0);assert.ok(s.player.cooldown>0);assert.equal(far.hp,100);
+  const shots=s.shots.length;s.playerAttack();assert.equal(s.shots.length,shots);
+  if(role==='archer'||role==='monk'){assert.equal(shots,1);assert.equal(s.shots[0].target.visualOnly,true);}
+ }
+ const s=setup();s.phase='arrival';s.playerAttack();assert.equal(s.player.attack,0);
+});
