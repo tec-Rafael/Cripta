@@ -127,3 +127,15 @@ test('living invaders occupy unique cells throughout landing and movement',()=>{
  }
  assert.ok(landed>10);
 });
+
+test('player death returns a living Pawn at home and allows another combat class',()=>{
+ const s=setup();s.start();s.phase='battle';s.boats=[];
+ const church=s.buildings.find(b=>b.model==='Monastery');s.player.x=church.x+1.5;s.player.y=church.y+1.3;
+ assert.equal(s.interact(church),'changed');s.player.hp=1;
+ s.enemies=[{role:'gnome',x:s.player.x+.2,y:s.player.y,hp:100,damage:100,range:1,speed:0,cooldown:0,attack:0}];
+ s.tick(.05);
+ assert.equal(s.player.role,'pawn');assert.equal(s.player.hp,20);assert.equal(s.player.dead,false);assert.equal(s.player.attack,0);assert.equal(s.phase,'battle');
+ const home=s.buildings.find(b=>b.protected&&b.model==='House1');assert.equal(s.player.x,home.x+home.width/2);assert.equal(s.player.y,home.y+1.3);
+ assert.ok(s.effects.some(e=>e.kind==='dust'&&e.x===s.player.x));
+ s.player.x=church.x+1.5;s.player.y=church.y+1.3;assert.equal(s.interact(church),'changed');assert.equal(s.player.role,'monk');assert.ok(s.player.hp>0);
+});

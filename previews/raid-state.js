@@ -67,8 +67,19 @@ function createRaidPreview(level=3,random=Math.random){
  }
  function damage(target,amount){
   if(target.model){if(target.protected||target.ruined)return;target.hp=Math.max(0,target.hp-amount);target.fire=1;target.lastHit=sim.clock;return;}
-  if(target.hp<=0)return;target.hp=Math.max(0,target.hp-amount);
-  if(!target.hp){target.dead=true;effect('dust',target);if(target===sim.player){sim.message='Você caiu. A defesa continua; pode retomar o teste após a batalha.';}}
+  if(target.hp<=0||(target===sim.player&&sim.clock<(target.respawnUntil||0)))return;target.hp=Math.max(0,target.hp-amount);
+  if(!target.hp){
+   effect('dust',target);
+   if(target===sim.player){
+    const home=sim.buildings.find(b=>b.protected&&b.model==='House1');
+    assign(target,'pawn');target.dead=false;target.attack=0;target.cooldown=0;target.path=[];target.moving=false;target.working=false;target.animTime=0;target.animation='idle';sim.repair=null;
+    target.x=home.x+home.width/2;target.y=home.y+1.3;
+    // Discard pending casts and hits from the defeated incarnation.
+    sim.shots=sim.shots.filter(shot=>shot.source!==target&&shot.target!==target);
+    target.respawnUntil=sim.clock+1;effect('dust',target);
+    sim.message='Você voltou como camponês. Aproxime-se de uma construção para escolher sua classe novamente.';
+   }else target.dead=true;
+  }
  }
  function attack(actor,target,config){
   if(actor.cooldown>0||!target||target.hp<=0&&!target.model)return;
@@ -209,6 +220,7 @@ function createRaidPreview(level=3,random=Math.random){
    actor.animTime=animation===actor.animation?(actor.animTime||0)+dt:0;actor.animation=animation;
   }
   sim.shots=sim.shots.filter(s=>{
+   if((s.source===sim.player||s.target===sim.player)&&sim.clock<(sim.player.respawnUntil||0))return false;
    s.time+=dt;if(s.time<(s.delay||0))return true;
    if(s.kind==='acorn'&&!s.launched){
     if(s.source.hp<=0||s.target.hp<=0&&!s.target.model)return false;
