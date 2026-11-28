@@ -215,3 +215,13 @@ test('victory explodes each boat once and clears the fleet',()=>{
  s.tick(.05);assert.equal(s.effects.filter(e=>e.water).length,positions.length);
  for(let i=0;i<25;i++)s.tick(.05);assert.equal(s.effects.filter(e=>e.water).length,0);
 });
+
+ test('unreachable repair releases the player without restoring the building',()=>{
+ const c=vm.createContext({});for(const f of ['src/world/encounter.js','src/world/raid-simulation.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
+ const s=c.createRaidPreview(2,()=>.5,{walkable:()=>false});
+ const b=s.buildings.find(b=>!b.protected);b.hp=10;b.fire=1;
+ s.player.x=0;s.player.y=0;assert.equal(s.orderRepair(b),true);
+ for(let i=0;i<60;i++)s.tick(.05);
+ assert.equal(s.repair,null);assert.equal(s.player.working,false);
+ assert.equal(b.hp,10);assert.equal(b.fire,1);
+ });

@@ -66,7 +66,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   }
   if(!active()){
    if(sim&&!sim.repair){sim.clock+=dt;sim.effects=sim.effects.filter(e=>(e.time+=dt)<e.duration);}
-   if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.spawn({...map,spawn:{x:p.x,y:p.y}});if(!sim.repair){p.working=false;pawn.pause();}}
+   if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.relocate(p.x,p.y);pawn.face(p.facing);if(!sim.repair){p.working=false;pawn.pause();}}
    if(level()>=3&&!construction.job&&!sim?.repair){timer-=dt;if(timer<=0){timer=300+Math.random()*300;start();}}
    return;
   }
@@ -93,7 +93,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
   if(a.hidden||a.hp<=0)return;
   let sheet,frame;
   if(['gnome','yellow'].includes(a.role)){sheet=images[(a.role==='yellow'?'yellow':'gnome')+(a.attack>0?'Strike':a.moving?'Run':'Idle')];frame=a.role==='yellow'?raidYellowFrame(a,sheet.width/sheet.height,sim.clock):a.attack>0?Math.min(6,Math.floor((1-a.attack/.38)*7)):Math.floor(sim.clock*10);}
-  else if(a===sim.player&&a.working){sheet=images.pawnBuild;frame=Math.floor(sim.clock*12);}
+  else if(a===sim.player&&a.working){sheet=images.pawnBuild;frame=Math.floor((a.workTime||0)/.6*(sheet.width/sheet.height));}
   else if(a===sim.player&&a.guarding&&a.role==='knight'){sheet=images.knightGuard;frame=Math.floor(sim.clock*10);}
   else {sheet=a.attack>0?images[a===sim.player?a.role+'Attack':'raid'+a.color+a.role]:images[a===sim.player?a.role+(a.moving?'Run':'Idle'):'npc'+a.color+a.role+(a.moving?'Run':'Idle')];frame=a.attack>0?Math.floor((1-a.attack/a.attackDuration)*(sheet.width/sheet.height)):Math.floor(sim.clock*10);}
   if(!sheet)return;const size=sheet.height;frame=Math.min(sheet.width/size-1,Math.max(0,frame%(sheet.width/size)));

@@ -6,7 +6,7 @@ test('real home map supports coastal raids, class switching, destruction and ren
  const map=MapGenerator.generateHome();map.name='Lar';map.dry=map.land.map((row,y)=>row.map((v,x)=>v&&!map.pools[y][x]));
  const house={kind:'house',model:'Monastery',color:'Blue',x:map.spawn.x+4,y:map.spawn.y,hill:0};
  map.decorations.push(house);
- const pawn={...map.spawn,facing:1,pause(){},setCharacter(id){this.character=id;},spawn(m){this.x=m.spawn.x;this.y=m.spawn.y;}};
+ const pawn={...map.spawn,facing:1,relocate(x,y){this.x=x;this.y=y;},face(x){this.facing=x;},pause(){},setCharacter(id){this.character=id;},spawn(m){this.x=m.spawn.x;this.y=m.spawn.y;}};
  const lost=[],cleared=[],messages=[];
  const raid=createHomeRaid(map,pawn,{level:()=>3,inventory:{stop(){}},construction:{saveRaidState(){},destroyByRaid(h){lost.push(h);map.decorations=map.decorations.filter(b=>b!==h);}},warehouse:{clear(h){cleared.push(h);}},notify:t=>messages.push(t)});
  map.raid=raid;globalThis.started=raid.start();globalThis.messages=messages;
@@ -28,9 +28,9 @@ test('real home map supports coastal raids, class switching, destruction and ren
  for(const n of c.raid.nodes())n.drawRaid(fireCtx,images,64,64);const firstFire=fireFrames[0];fireFrames.length=0;c.raid.update(.2);
  for(const n of c.raid.nodes())n.drawRaid(fireCtx,images,64,64);assert.ok(fireFrames.length>0);assert.notEqual(fireFrames[0],firstFire);
  assert.equal(c.raid.sim.orderRepair(building),true);
- let worked=false;
- for(let i=0;i<2400&&c.raid.repairing;i++){c.raid.update(.05);worked ||= c.raid.sim.player.working;}
- assert.equal(worked,true);assert.equal(c.raid.repairing,false);assert.equal(building.hp,60);assert.equal(building.fire,0);assert.equal(building.source.raidFire,false);assert.equal(c.raid.sim.player.working,false);
+ let worked=false;const workTimes=[];
+ for(let i=0;i<2400&&c.raid.repairing;i++){c.raid.update(.05);worked ||= c.raid.sim.player.working;if(c.raid.sim.player.working)workTimes.push(c.raid.sim.player.workTime);}
+ assert.ok(workTimes.length>2);assert.ok(workTimes.every((t,i)=>i===0||t>workTimes[i-1]));assert.equal(worked,true);assert.equal(c.raid.repairing,false);assert.equal(building.hp,60);assert.equal(building.fire,0);assert.equal(building.source.raidFire,false);assert.equal(c.raid.sim.player.working,false);
  c.raid.sim.destroy(building);assert.ok(!c.map.decorations.includes(building.source));
 });
 

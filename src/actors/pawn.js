@@ -61,6 +61,7 @@ function createPawn(controls) {
     get heading(){return heading;},
     setCharacter(character) { player.character = character; },
     pause() { controls.stop(); player.motion = 'idle'; player.elapsed = 0; },
+    relocate(x, y) { player.x = x; player.y = y; },
     get x() { return player.x; },
     get y() { return player.y; },
     depth(map) { return player.y - elevation(map) / 64; },
