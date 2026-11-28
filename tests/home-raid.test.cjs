@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 test('real home map supports coastal raids, class switching, destruction and rendering',async()=>{
  const c=vm.createContext({showCharacterBanner(){}});
- for(const file of ['world/buildings','world/collisions','world/map-generator','world/encounter','actors/home-npcs','world/raid-simulation','world/home-raid'])vm.runInContext(fs.readFileSync('src/'+file+'.js','utf8'),c);
+ for(const file of ['world/ocean-scenery','world/buildings','world/collisions','world/map-generator','world/encounter','actors/home-npcs','world/raid-simulation','world/home-raid'])vm.runInContext(fs.readFileSync('src/'+file+'.js','utf8'),c);
  vm.runInContext(`
  const map=MapGenerator.generateHome();map.name='Lar';map.dry=map.land.map((row,y)=>row.map((v,x)=>v&&!map.pools[y][x]));
  const house={kind:'house',model:'Monastery',color:'Blue',x:map.spawn.x+4,y:map.spawn.y,hill:0};

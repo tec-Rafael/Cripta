@@ -1,7 +1,8 @@
 // Wooden hull bounds in tile units (sprite 158x128, anchor -80,-70).
 function raidBoatFitsWater(map,x,y){
+ const scenery=typeof oceanScenery==='function'?oceanScenery(map):null;
  const left=x-74/64+.04,right=x+68/64-.04,top=y-60/64+.04,bottom=y+40/64-.04;
- for(let row=Math.floor(top);row<=Math.floor(bottom);row++)for(let col=Math.floor(left);col<=Math.floor(right);col++)if(map.land[row]?.[col])return false;
+ for(let row=Math.floor(top);row<=Math.floor(bottom);row++)for(let col=Math.floor(left);col<=Math.floor(right);col++)if(map.land[row]?.[col]||scenery?.solid.has(col+','+row))return false;
  return true;
 }
 function raidBoatDock(point,nx,ny){

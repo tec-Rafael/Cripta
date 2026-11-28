@@ -162,6 +162,23 @@ function createScene(canvas, images, reducedMotion) {
       }
     }
     ctx.restore();
+    if(typeof oceanScenery==='function'){
+      const scenery=oceanScenery(map),has=(x,y)=>scenery.tiles.has(x+','+y);
+      const left=Math.floor((cameraX-MARGIN)/TILE)-2,right=Math.ceil((cameraX+w-MARGIN)/TILE)+2;
+      const top=Math.floor((cameraY-MARGIN)/TILE)-2,bottom=Math.ceil((cameraY+h-MARGIN)/TILE)+2;
+      for(const key of scenery.tiles){
+        const [x,y]=key.split(',').map(Number);if(x<left||x>right||y<top||y>bottom)continue;
+        drawSprite('foam',tick%16,192,192,MARGIN+x*TILE-64,MARGIN+y*TILE-64,192,192);
+      }
+      for(const key of scenery.tiles){
+        const [x,y]=key.split(',').map(Number);if(x<left||x>right||y<top||y>bottom)continue;
+        const west=has(x-1,y),east=has(x+1,y),north=has(x,y-1),south=has(x,y+1);
+        const sx=!west&&!east?192:!west?0:!east?128:64,sy=!north&&!south?192:!north?0:!south?128:64;
+        ctx.drawImage(images.wet,sx,sy,64,64,MARGIN+x*TILE,MARGIN+y*TILE,64,64);
+      }
+      for(const rock of scenery.rocks)if(rock.x>=left&&rock.x<=right&&rock.y>=top&&rock.y<=bottom)
+        drawSprite('waterRock',(tick+rock.phase)%16,64,64,MARGIN+rock.x*TILE,MARGIN+rock.y*TILE,64,64);
+    }
     // Foam is drawn under the shore so only its outer rim remains visible.
     for (let y = view.top; y < view.bottom; y++) for (let x = view.left; x < view.right; x++) {
       if (inside(map.surface, x, y) && [[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy]) => !inside(map.surface,x+dx,y+dy))) {
