@@ -28,12 +28,74 @@ test('generated maps and construction states render with real asset dimensions',
   const canvas={clientWidth:1280,clientHeight:720,viewZoom:.6,getContext:()=>ctx};const draw=c.createScene(canvas,images,{matches:false});
   for(const [x,y] of [[.5,.5],[49.5,49.5],[25,25],[.5,49.5],[49.5,.5],...[map.spawn].map(p=>[p.x,p.y])]){pawn.x=x;pawn.y=y;for(const time of [0,1300,3600000])draw(map,pawn,time);}
   pawn.x=map.spawn.x;pawn.y=map.spawn.y;
-  for(const model of ['House1','House2','House3','Tower','Barracks','Archery','Monastery','Castle'])for(const phase of ['placing','walking','building']){
+  for(const model of Object.keys(vm.runInContext('buildingModels',c)))for(const phase of ['placing','walking','building']){
    map.construction={job:{model,color:'Blue',phase,site:{x:pawn.x+2,y:pawn.y,valid:true},elapsed:3}};draw(map,pawn,1600);
   }
  }
 });
 
+test('porch house is gone from the catalog and the tilted simple house uses the left-leaning sprite',async()=>{
+ const {c,images}=await setup();
+ const models=vm.runInContext('buildingModels',c);
+ assert.equal(models.House2,undefined);assert.ok(!Object.values(models).some(m=>m.name==='Casa com varanda'));
+ assert.equal(models.House1.tiltedSprite,'House2');
+ for(const color of ['Blue','Red','Purple','Yellow'])assert.match(images['buildingHouse2'+color].srcPath,new RegExp(color+' Buildings/House2.png$'));
+ const map=c.MapGenerator.generateHome();map.name='Lar';map.dry=map.land.map((row,y)=>row.map((v,x)=>v&&!map.pools[y][x]));
+ const pawn={...map.spawn,depth(){return this.y;},draw(){}};
+ const houses=[images.buildingHouse1Red,images.buildingHouse2Red];
+ function render(){
+  const drawn=[];
+  const ctx=new Proxy({drawImage(image,...args){if(houses.includes(image))drawn.push([image.srcPath.split('/').pop(),...args]);}},{get:(o,k)=>o[k]||(()=>{}),set:()=>true});
+  c.createScene({clientWidth:1280,clientHeight:720,getContext:()=>ctx},images,{matches:true})(map,pawn,0);
+  return drawn;
+ }
+ const house={kind:'house',model:'House1',color:'Red',x:Math.floor(pawn.x)-3,y:Math.floor(pawn.y)-1,hill:0};
+ map.decorations.push(house);
+ const plain=render();house.tilted=true;const tilted=render();
+ assert.equal(plain.length,1);assert.equal(plain[0][0],'House1.png');
+ assert.equal(tilted.length,1);assert.equal(tilted[0][0],'House2.png');assert.deepEqual(tilted[0].slice(1),plain[0].slice(1));
+ map.decorations.pop();
+ map.construction={job:{model:'House1',color:'Red',phase:'placing',tilted:true},preview:{x:house.x,y:house.y,valid:true}};
+ assert.equal(render()[0][0],'House2.png');
+ map.construction.job.tilted=false;assert.equal(render()[0][0],'House1.png');
+});
+test('arrow button tilts only while placing a simple house and the tilt is saved with the building',()=>{
+ const store=new Map(),elements={};
+ const el=id=>elements[id]??={id,hidden:false,textContent:'',children:[],classList:{toggle(){}},
+  querySelector:()=>el(id+'-child'),querySelectorAll:()=>[],replaceChildren(){},append(){},showModal(){this.open=true;},close(){this.open=false;}};
+ const c=vm.createContext({console,Math,Date,JSON,localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))},document:{getElementById:el,createElement:()=>el('new')}});
+ for(const f of ['world/buildings','world/collisions','world/map-generator','world/encounter','ui/home-construction'])vm.runInContext(fs.readFileSync('src/'+f+'.js','utf8'),c);
+ const r=vm.runInContext(`(()=>{
+  const map=MapGenerator.generateHome();map.name='Lar';
+  const pawn={...map.spawn,pause(){},follow(){}};
+  const inventory={resources:{wood:99,gold:99,stone:99},spend:()=>true,refund(){},stop(){},drops:[]};
+  const wallet={coins:99,spend:()=>true,refund(){}};
+  const build=createHomeConstruction(inventory,pawn,wallet);build.attach(map);
+  const out={before:build.canTilt};
+  // Drive the catalog: pick a model, then a color.
+  globalThis.pick=(model,color)=>{const cards=[];document.createElement=()=>{const card={innerHTML:'',querySelector:()=>card.button,button:{}};cards.push(card);return card;};
+   document.getElementById('open-construction').onclick();
+   const index=Object.keys(buildingModels).indexOf(model);cards[index].button.onclick();
+   cards.at(-1-(3-['Blue','Red','Purple','Yellow'].indexOf(color))).button.onclick();};
+  pick('House3','Red');out.warehouse=build.canTilt;out.warehouseFlip=build.tilt();build.cancel();
+  pick('House1','Red');out.house=build.canTilt;out.flip=build.tilt();out.flipped=build.job.tilted;
+  out.savedJob=JSON.parse(localStorage.getItem('cripta.home.construction-job.v1')).tilted;
+  build.tilt();out.back=build.job.tilted;build.tilt();
+  const site={x:Math.floor(pawn.x)-3,y:Math.floor(pawn.y)-1};
+  build.job.site=site;build.job.phase='building';build.job.elapsed=15;out.walkingFlip=build.tilt();
+  build.update(.1);
+  const saved=JSON.parse(localStorage.getItem('cripta.home.buildings.v1'));
+  out.built=saved.at(-1).tilted;
+  return out;
+ })()`,c);
+ assert.deepEqual(JSON.parse(JSON.stringify(r)),{before:false,warehouse:false,warehouseFlip:false,house:true,flip:true,flipped:true,savedJob:true,back:false,walkingFlip:false,built:true});
+ const reloaded=vm.runInContext(`(()=>{const b=createHomeConstruction({resources:{},stop(){},drops:[]},{x:0,y:0,pause(){},follow(){}},{coins:0});const map=MapGenerator.generateHome();map.name='Lar';b.attach(map);return map.decorations.filter(d=>d.kind==='house'&&d.color).map(d=>d.tilted);})()`,c);
+ assert.deepEqual(JSON.parse(JSON.stringify(reloaded)),[true]);
+ // Porch houses saved before the change load as tilted simple houses, keeping their look.
+ store.set('cripta.home.buildings.v1',JSON.stringify([{kind:'house',model:'House2',color:'Blue',x:12,y:12}]));
+ const legacy=vm.runInContext(`(()=>{const b=createHomeConstruction({resources:{},stop(){},drops:[]},{x:0,y:0,pause(){},follow(){}},{coins:0});const map=MapGenerator.generateHome();map.name='Lar';b.attach(map);return map.decorations.filter(d=>d.kind==='house'&&d.color).map(d=>[d.model,d.tilted]);})()`,c);
+ assert.deepEqual(JSON.parse(JSON.stringify(legacy)),[['House1',true]]);
+});
 test('adventure enemies and effects remain within their real sprite sheets in every phase',async()=>{
  const {c,images,ctx}=await setup(),map=c.MapGenerator.generateHome();map.name='Aventura';map.dry=map.land.map((row,y)=>row.map((v,x)=>v&&!map.pools[y][x]));
  const pawn={...map.spawn,depth(){return this.y;},draw(){}},canvas={clientWidth:1280,clientHeight:720,getContext:()=>ctx};

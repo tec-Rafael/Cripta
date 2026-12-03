@@ -87,8 +87,8 @@ try {
   }
 } catch {}
 const homeInventory = createHomeInventory(canvas, pawn);
-function collectCoin(){
-  wallet++;el('wallet').textContent=wallet;
+function collectCoin(amount=1){
+  wallet+=Number.isSafeInteger(amount)&&amount>0?amount:1;el('wallet').textContent=wallet;
   try{localStorage.setItem('cripta.coins',String(wallet));}catch{}
 }
 function notifyBattle(text){
@@ -259,6 +259,7 @@ const homeConstruction = createHomeConstruction(homeInventory, pawn, {
 });
 canvas.isPlacingBuilding=()=>Boolean(homeConstruction.job);
 el('cancel-construction').onclick=()=>homeConstruction.cancel();
+el('flip-construction').onclick=()=>homeConstruction.tilt();
 el('confirm-construction').onclick=()=>{
   const site=homeConstruction.preview;
   if(site?.valid)homeConstruction.select(null,canvas,{...site});
@@ -314,6 +315,8 @@ function render(time) {
   if(placing&&canvas.touchPlacement)homeConstruction.aim(canvas.placementPointer(),canvas);
   el('confirm-construction').hidden=!placing||map.name!=='Lar'||!mobileConstruction.matches;
   el('confirm-construction').disabled=!homeConstruction.preview?.valid;
+  el('flip-construction').hidden=!placing||map.name!=='Lar'||!homeConstruction.canTilt;
+  el('flip-construction').setAttribute('aria-pressed',String(Boolean(homeConstruction.job?.tilted)));
   const buildingReady=Boolean(hoverPointer&&adventure.clickableBuilding(map,canvas,hoverPointer));
   canvas.classList.toggle('building-clickable',buildingReady);
   canvas.classList.toggle('building-unavailable',Boolean(!buildingReady&&hoverPointer&&adventure.clickableBuilding(map,canvas,hoverPointer,false)));

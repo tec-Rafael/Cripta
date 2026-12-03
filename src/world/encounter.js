@@ -4,8 +4,11 @@ const combatClasses = {
   monk: {hp:9, damage:7, range:4, interval:1.3, impact:.65},
   archer: {hp:14, damage:4, range:6, interval:.7, impact:.44},
 };
-const hammerGnome = {xp:30, hp:9, damage:4, sight:8, reach:.9, speed:2, windup:.25, impact:.1, tolerance:.2, rest:.6};
-const enemyTypes={gnome:hammerGnome,yellowGnome:{xp:45,hp:8,damage:3,sight:10,reach:4,speed:1.8,windup:.55,impact:.1,tolerance:0,rest:.8,radius:.6},bear:{xp:250,hp:90,damage:8,sight:12,reach:1.5,speed:1.8,patrolSpeed:1,windup:.4,impact:.07,tolerance:.25,rest:.45}};
+// coins: gold coins dropped at level 1; scaled by enemyCoins. The boss bear pays the most.
+const hammerGnome = {xp:30, coins:2, hp:9, damage:4, sight:8, reach:.9, speed:2, windup:.25, impact:.1, tolerance:.2, rest:.6};
+const enemyTypes={gnome:hammerGnome,yellowGnome:{xp:45,coins:3,hp:8,damage:3,sight:10,reach:4,speed:1.8,windup:.55,impact:.1,tolerance:0,rest:.8,radius:.6},bear:{xp:250,coins:25,hp:90,damage:8,sight:12,reach:1.5,speed:1.8,patrolSpeed:1,windup:.4,impact:.07,tolerance:.25,rest:.45}};
+// Each level adds 25% of the base coin reward.
+function enemyCoins(kind,level){return Math.round(enemyTypes[kind].coins*(1+.25*(Math.max(1,level)-1)));}
 function scaledClass(id,level){const base=combatClasses[id];return {...base,hp:Math.round(base.hp*(1+.12*(level-1))),damage:Math.round(base.damage*(1+.08*(level-1)))};}
 const encounterSize = {min:4,max:6};
 const gap = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
@@ -98,7 +101,7 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
     if(boss&&enemies.length)sites.sort((a,b)=>gap(a,enemies[0])-gap(b,enemies[0]));
     const p=sites.splice(Math.floor(Math.random()*(boss&&enemies.length?Math.min(8,sites.length):sites.length)),1)[0];
     const kind=boss?(enemies.length===0?'bear':enemies.length===3?'yellowGnome':'gnome'):level>=3&&(enemies.length===0||Math.random()<.35)?'yellowGnome':'gnome';
-    const base=enemyTypes[kind],config={...base,xp:Math.round(base.xp*(1+.10*(level-1))),hp:Math.round(base.hp*(1+.10*(level-1))),damage:Math.round(base.damage*(1+.06*(level-1)))};
+    const base=enemyTypes[kind],config={...base,xp:Math.round(base.xp*(1+.10*(level-1))),coins:enemyCoins(kind,level),hp:Math.round(base.hp*(1+.10*(level-1))),damage:Math.round(base.damage*(1+.06*(level-1)))};
     enemies.push({...p,kind,config,hp:config.hp,phase:'patrol',timer:0,facing:1,clock:0});
   }
   let hp=stats.hp, cooldown=0, swing=null, guard=false;
@@ -177,7 +180,7 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
         const landings=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:e.x+dx*.75,y:e.y+dy*.75}))
           .filter(point=>canStand(map,e,point.x,point.y)&&visible(map,e,point));
         const landing=landings[Math.floor(Math.random()*landings.length)]||{x:e.x,y:e.y};
-        coins.push({kind:'coin',...landing,fromX:e.x,fromY:e.y,bornAt:Date.now(),age:0});
+        coins.push({kind:'coin',...landing,value:config.coins??1,fromX:e.x,fromY:e.y,bornAt:Date.now(),age:0});
         enemies.splice(i,1);
         onDefeat({kind:e.kind,xp:config.xp,bossLevel:e.kind==='bear'?bossLevel:null});continue;
       }
@@ -243,7 +246,7 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
     }
     for(let i=coins.length-1;i>=0;i--){
       const coin=coins[i];coin.age+=dt;
-      if(resourceDropMotion(coin,Date.now()).settled&&gap(coin,pawn)<.8&&visible(map,coin,pawn)){coins.splice(i,1);reward();}
+      if(resourceDropMotion(coin,Date.now()).settled&&gap(coin,pawn)<.8&&visible(map,coin,pawn)){coins.splice(i,1);reward(coin.value??1);}
     }
   }
   return {enemies,coins,effects,attack,update,stats,id,get deathTime(){return deathTime;},get hp(){return hp;},get swing(){return swing;},

@@ -56,6 +56,25 @@ test('a dead enemy grants scaled XP once, before collecting its coin', () => {
   })()`, context);
   assert.deepEqual(plain(result), {xp:30,enemies:0,coins:1,collected:0});
 });
+test('coin rewards grow with level, the boss pays the most and pickup pays the full value', () => {
+  const context = vm.createContext({Math, Date, canStand:()=>true, connectedEdge:()=>true, resourceDropMotion:()=>({settled:true})});
+  vm.runInContext(fs.readFileSync(path.join(root,'src/world/encounter.js'),'utf8'), context);
+  const table = vm.runInContext(`[1,5,10].map(level=>['gnome','yellowGnome','bear'].map(kind=>enemyCoins(kind,level)))`, context);
+  assert.deepEqual(plain(table), [[2,3,25],[4,6,50],[7,10,81]]);
+  for (const row of table) assert.ok(row[2] > Math.max(row[0], row[1]) * 5);
+  const collected = vm.runInContext(`(()=>{
+    encounterRoutes=()=>({graph:new Map(Array.from({length:20},(_,i)=>[i,[]])),point:i=>({x:12+i,y:12})});
+    const map={spawn:{x:1,y:1},house:{x:1,y:1},tower:{x:45,y:45},stairs:[]};
+    const pawn={x:1,y:1,heading:{x:1,y:0}},paid=[];
+    const e=createEncounter(map,pawn,'knight',amount=>paid.push(amount),{level:5,boss:true});
+    for(const enemy of e.enemies)enemy.hp=0;
+    e.update(.01);
+    for(const coin of e.coins){coin.x=pawn.x;coin.y=pawn.y;}
+    e.update(.01);
+    return paid.sort((a,b)=>a-b);
+  })()`, context);
+  assert.deepEqual(plain(collected), [4,4,6,50]);
+});
 test('HUD keeps the same XP and level when switching between adventure and home', () => {
   function element() {
     const children = new Map();

@@ -149,19 +149,6 @@ function createScene(canvas, images, reducedMotion) {
       const sway=Math.sin(tick*.13+gx+gy)*4;
       ctx.beginPath();ctx.moveTo(x+sway,y);ctx.lineTo(x+9+sway,y-3);ctx.lineTo(x+15+sway,y-3);ctx.stroke();
     }
-    // World-anchored clouds continue across the ocean beyond every map edge.
-    // Draw below the island and boats so they never obscure gameplay.
-    ctx.save();ctx.globalAlpha=.82;
-    const cloudGapX=620,cloudGapY=430,drift=reducedMotion.matches?0:time*.012;
-    for(let row=Math.floor((cameraY-220)/cloudGapY);row<=Math.ceil((cameraY+h)/cloudGapY);row++){
-      const shift=drift*(.8+Math.abs(Math.sin(row*2.17))*.35);
-      for(let col=Math.floor((cameraX-shift-420)/cloudGapX);col<=Math.ceil((cameraX+w-shift)/cloudGapX);col++){
-        const seed=Math.abs(Math.sin(col*127.1+row*311.7)),width=250+Math.floor(seed*90);
-        const x=col*cloudGapX+shift+seed*190,y=row*cloudGapY+Math.abs(Math.sin(col*73.3+row*19.7))*150;
-        ctx.drawImage(images.cloud,Math.round(x),Math.round(y),width,Math.round(width*images.cloud.height/images.cloud.width));
-      }
-    }
-    ctx.restore();
     if(typeof oceanScenery==='function'){
       const scenery=oceanScenery(map),has=(x,y)=>scenery.tiles.has(x+','+y);
       const left=Math.floor((cameraX-MARGIN)/TILE)-2,right=Math.ceil((cameraX+w-MARGIN)/TILE)+2;
@@ -200,10 +187,13 @@ function createScene(canvas, images, reducedMotion) {
     const fighters=encounter?[...encounter.coins.map(coin=>({...coin,...resourceDropMotion(coin,Date.now())})),...encounter.enemies,...encounter.effects]:
       [...(map.homeInventory?.drops || []).map(drop=>({...drop,...resourceDropMotion(drop,Date.now()),kind:drop.kind || 'wood'})),...(map.homeEffects || [])];
     const raidNodes=map.raid?.nodes()||[];
+    // Rocks in the water lie at sea level: paint them before boats so hulls float over them.
+    for(const item of map.decorations)if(item.kind==='waterRock'&&item.x>=view.left&&item.x<view.right&&item.y>=view.top&&item.y<view.bottom)
+      drawSprite('waterRock',(tick+item.phase)%16,64,64,MARGIN+item.x*TILE,MARGIN+item.y*TILE,64,64);
     // Boats can be outside the terrain grid while their sprites are visible.
     // Draw water actors independently from the terrain-row clipping pass.
     for(const boat of raidNodes.filter(item=>item.kind==='raidBoat'))boat.drawRaid(ctx,images,MARGIN,TILE);
-    const actors = [...map.decorations, ...map.sheep, ...raidNodes.filter(item=>item.kind!=='raidBoat'), ...(map.raid?.active?[]:(map.npcs || [])), ...fighters, ...(encounter?.hp===0||map.raid?.active?[]:[pawn])].filter(item =>
+    const actors = [...map.decorations.filter(item=>item.kind!=='waterRock'), ...map.sheep, ...raidNodes.filter(item=>item.kind!=='raidBoat'), ...(map.raid?.active?[]:(map.npcs || [])), ...fighters, ...(encounter?.hp===0||map.raid?.active?[]:[pawn])].filter(item =>
       item.x+(item.kind==='house'?getBuildingModel(item.model).width/TILE:0) >= view.left && item.x < view.right && item.y >= view.top && item.y < view.bottom);
     // Gold occludes actors only behind its footprint (.55 center - .24 depth).
     const work=map.construction?.job;
@@ -371,7 +361,7 @@ function createScene(canvas, images, reducedMotion) {
       }
       if (item.kind === 'tower' || item.kind === 'house') {
         const model=item.kind==='tower'?{width:128,height:256}:getBuildingModel(item.model);
-        const sprite=item.kind==='tower'?'tower':item.color?'building'+(item.model||'House1')+item.color:map.name==='Lar'?'houseBlack':'house';
+        const sprite=item.kind==='tower'?'tower':item.color?buildingSprite(item.model||'House1',item.color,item.tilted):map.name==='Lar'?'houseBlack':'house';
         const pawnX=MARGIN+pawn.x*TILE,pawnY=MARGIN+pawn.depth(map)*TILE;
         const top=y-(model.height-TILE),bottom=y+TILE;
         const covered=level(pawn)===level(item)&&base(pawn)<base(item)&&
@@ -395,7 +385,6 @@ function createScene(canvas, images, reducedMotion) {
         if(item.variant>=3)ctx.drawImage(item.variant===3?images.rockCluster:images.rockChunk,x-8,y-28,80,80);
         else {const size=64*rockScale(item);ctx.drawImage(images.rock,x+32-size/2,y+35-size*.55,size,size);}
       }
-      if (item.kind === 'waterRock') drawSprite('waterRock',(tick+item.phase)%16,64,64,x,y,64,64);
     }
     const construction=map.construction;
     if(construction?.job){
@@ -408,7 +397,7 @@ function createScene(canvas, images, reducedMotion) {
           // The placement indicator measures the building sprite, excluding the fence margin.
           ctx.save();
           ctx.globalAlpha=.35;
-          ctx.drawImage(images['building'+(job.model||'House1')+job.color],x,y,model.width,model.height);
+          ctx.drawImage(images[buildingSprite(job.model||'House1',job.color,job.tilted)],x,y,model.width,model.height);
           ctx.globalAlpha=.85;
           ctx.fillStyle=site.valid?'#90d99a33':'#e25b5b55';
           ctx.fillRect(x,y,model.width,model.height);
@@ -425,6 +414,18 @@ function createScene(canvas, images, reducedMotion) {
 
       }
     }
+    // World-anchored clouds drift over the whole scene, island included, as the last world layer.
+    ctx.save();ctx.globalAlpha=.82;
+    const cloudGapX=620,cloudGapY=430,drift=reducedMotion.matches?0:time*.012;
+    for(let row=Math.floor((cameraY-220)/cloudGapY);row<=Math.ceil((cameraY+h)/cloudGapY);row++){
+      const shift=drift*(.8+Math.abs(Math.sin(row*2.17))*.35);
+      for(let col=Math.floor((cameraX-shift-420)/cloudGapX);col<=Math.ceil((cameraX+w-shift)/cloudGapX);col++){
+        const seed=Math.abs(Math.sin(col*127.1+row*311.7)),width=250+Math.floor(seed*90);
+        const x=col*cloudGapX+shift+seed*190,y=row*cloudGapY+Math.abs(Math.sin(col*73.3+row*19.7))*150;
+        ctx.drawImage(images.cloud,Math.round(x),Math.round(y),width,Math.round(width*images.cloud.height/images.cloud.width));
+      }
+    }
+    ctx.restore();
   }
 
   return draw;

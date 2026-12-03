@@ -13,7 +13,7 @@ function createHomeConstruction(inventory, pawn, wallet) {
     const saved=JSON.parse(localStorage.getItem(storageKey));
     if(Array.isArray(saved)) buildings=saved.filter(b=>colors[b.color] && Number.isInteger(b.x) &&
       Number.isInteger(b.y) && b.x>=2 && b.y>=3 && b.x+getBuildingModel(b.model).width/64<=48 && b.y<=46)
-      .map(b=>({kind:'house',model:buildingModels[b.model]?b.model:'House1',x:b.x,y:b.y,color:b.color,hill:0,raidHp:Number.isFinite(b.raidHp)?Math.max(1,Math.min(60,b.raidHp)):60,raidFire:!!b.raidFire,raidResidentDead:!!b.raidResidentDead,demolitionHits:Number.isInteger(b.demolitionHits)?Math.max(0,Math.min(9,b.demolitionHits)):0}));
+      .map(b=>({kind:'house',model:buildingModels[b.model]?b.model:'House1',x:b.x,y:b.y,color:b.color,hill:0,tilted:b.tilted===true||b.flipped===true||b.model==='House2',raidHp:Number.isFinite(b.raidHp)?Math.max(1,Math.min(60,b.raidHp)):60,raidFire:!!b.raidFire,raidResidentDead:!!b.raidResidentDead,demolitionHits:Number.isInteger(b.demolitionHits)?Math.max(0,Math.min(9,b.demolitionHits)):0}));
   } catch {}
   function save(){try{localStorage.setItem(storageKey,JSON.stringify(buildings));}catch{}}
   function showCatalog(show){
@@ -34,7 +34,7 @@ function createHomeConstruction(inventory, pawn, wallet) {
     const saved=JSON.parse(localStorage.getItem(jobKey));
     if(saved&&colors[saved.color]){
       const site=saved.site;
-      job={paidStone:Number.isSafeInteger(saved.paidStone)?saved.paidStone:0,model:buildingModels[saved.model]?saved.model:'House1',color:saved.color,phase:'placing',elapsed:Number.isFinite(saved.elapsed)?Math.max(0,Math.min(15,saved.elapsed)):0};
+      job={paidStone:Number.isSafeInteger(saved.paidStone)?saved.paidStone:0,model:buildingModels[saved.model]?saved.model:'House1',color:saved.color,tilted:saved.tilted===true||saved.flipped===true||saved.model==='House2',phase:'placing',elapsed:Number.isFinite(saved.elapsed)?Math.max(0,Math.min(15,saved.elapsed)):0};
       if(site&&Number.isInteger(site.x)&&Number.isInteger(site.y)&&site.x>=2&&site.x<=46&&site.y>=3&&site.y<=46)
         Object.assign(job,{site:{x:site.x,y:site.y},phase:'walking'});
     }
@@ -102,7 +102,7 @@ function createHomeConstruction(inventory, pawn, wallet) {
     if(wallet.coins<cost.coins||inventory.resources.wood<cost.wood||inventory.resources.gold<cost.gold||inventory.resources.stone<cost.stone)return;
     if(!inventory.spend(cost))return;
     wallet.spend(cost.coins);
-    job={paidStone:cost.stone,model:selectedModel,color,phase:'placing',elapsed:0};hover=null;saveJob();
+    job={paidStone:cost.stone,model:selectedModel,color,tilted:false,phase:'placing',elapsed:0};hover=null;saveJob();
     routes=encounterRoutes(map);inventory.stop();pawn.pause();dialog.close();
     const site={x:Math.max(2,Math.min(46,Math.floor(pawn.x)+2)),y:Math.max(3,Math.min(46,Math.floor(pawn.y)))};
     hover={...site,valid:freeSite(site)&&Boolean(routeTo(site))};
@@ -145,7 +145,7 @@ function createHomeConstruction(inventory, pawn, wallet) {
       job.elapsed+=dt;saveIn-=dt;
       if(saveIn<=0){saveJob();saveIn=1;}
       if(job.elapsed>=15){
-        const house={kind:'house',model:job.model,...job.site,color:job.color,hill:0};
+        const house={kind:'house',model:job.model,...job.site,color:job.color,hill:0,tilted:Boolean(job.tilted&&getBuildingModel(job.model).tiltedSprite)};
         buildings.push(house);map.decorations.push(house);save();
         job=null;hover=null;saveJob();pawn.pause();
       }
@@ -203,6 +203,9 @@ function createHomeConstruction(inventory, pawn, wallet) {
       return true;
     },
     get job(){return job;},get preview(){return hover;},
+    // The tilted sprite shares the footprint and door, so the chosen site stays valid.
+    get canTilt(){return job?.phase==='placing'&&Boolean(getBuildingModel(job.model).tiltedSprite);},
+    tilt(){if(!api.canTilt)return false;job.tilted=!job.tilted;saveJob();return true;},
     attach(next){
       map=next.name==='Lar'?next:null;
       if(map)map.construction=api;

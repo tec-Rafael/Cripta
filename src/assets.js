@@ -56,8 +56,9 @@ async function loadImages() {
     cloud: 'Terrain/Decorations/Clouds/Clouds_01.png',
   };
   for (const color of ['Blue','Red','Purple','Yellow']) sources['house'+color]='Buildings/'+color+' Buildings/House1.png';
-  for(const model of Object.keys(buildingModels))for(const color of ['Blue','Red','Purple','Yellow'])
-    sources['building'+model+color]='Buildings/'+color+' Buildings/'+model+'.png';
+  for(const [id,model] of Object.entries(buildingModels))for(const sprite of [id,model.tiltedSprite].filter(Boolean))
+    for(const color of ['Blue','Red','Purple','Yellow'])
+      sources['building'+sprite+color]='Buildings/'+color+' Buildings/'+sprite+'.png';
   for (const [name, folder] of Object.entries({
     knight:'Warrior/Warrior_', archer:'Archer/Archer_', monk:'Monk/', lancer:'Lancer/Lancer_',
   })) {

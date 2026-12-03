@@ -337,6 +337,10 @@ main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 #resources #confirm-construction img { width:56px;height:56px; }
 #confirm-construction[hidden] { display:none; }
 #confirm-construction:disabled { opacity:.45; }
+/* Sits below the hammer while choosing a site. */
+#resources #flip-construction { order:4;background:transparent;border:0;padding:0; }
+#resources #flip-construction img { width:56px;height:56px; }
+#flip-construction[hidden] { display:none; }
 
 #house-options .house-preview { width:100%;height:192px;max-width:280px;object-fit:contain; }
 @media(max-width:540px){#house-options .house-preview {height:168px;} }
