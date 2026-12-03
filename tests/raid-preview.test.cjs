@@ -16,6 +16,17 @@ test('destroyed buildings explode, free space and cannot be rebuilt',()=>{
  for(let i=0;i<140;i++)s.tick(.05);
  assert.equal(w.ruined,true);assert.ok(s.clock>w.collapseUntil);assert.ok(s.walkable(w.x+1,w.y+.5));
 });
+test('raid lancer and knight strike directly at their longer reach without projectiles',()=>{
+ for(const [role,reach] of [['lancer',3],['knight',2]]){
+  const s=setup();s.start();s.phase='battle';s.boats=[];s.player.role=role;
+  s.enemies=[{role:'gnome',x:s.player.x+reach-.1,y:s.player.y,hp:50,damage:0,range:1,speed:0,cooldown:10}];
+  s.playerAttack(s.enemies[0]);
+  assert.equal(s.shots.length,0,role);assert.ok(s.enemies[0].hp<50,role);
+  const far=setup();far.start();far.phase='battle';far.boats=[];far.player.role=role;
+  far.enemies=[{role:'gnome',x:far.player.x+reach+.3,y:far.player.y,hp:50,damage:0,range:1,speed:0,cooldown:10}];
+  far.playerAttack(far.enemies[0]);assert.equal(far.enemies[0].hp,50,role);
+ }
+});
 test('class switching uses dust, monastic defenders cause damage, end returns player to Pawn',()=>{
  const s=setup();s.start();const b=s.buildings.find(b=>b.model==='Monastery');s.player.x=b.x+1.5;s.player.y=b.y+1.3;
  assert.equal(s.interact(b),'changed');assert.equal(s.player.role,'monk');assert.ok(s.effects.some(e=>e.kind==='dust'));
@@ -216,12 +227,17 @@ test('victory explodes each boat once and clears the fleet',()=>{
  for(let i=0;i<25;i++)s.tick(.05);assert.equal(s.effects.filter(e=>e.water).length,0);
 });
 
- test('unreachable repair releases the player without restoring the building',()=>{
+ test('repair requires standing beside the building and stops when the player leaves',()=>{
  const c=vm.createContext({});for(const f of ['src/world/encounter.js','src/world/raid-simulation.js'])vm.runInContext(fs.readFileSync(f,'utf8'),c);
- const s=c.createRaidPreview(2,()=>.5,{walkable:()=>false});
+ const s=c.createRaidPreview(2,()=>.5);
  const b=s.buildings.find(b=>!b.protected);b.hp=10;b.fire=1;
- s.player.x=0;s.player.y=0;assert.equal(s.orderRepair(b),true);
+ s.player.x=b.x+b.width/2;s.player.y=b.y+3;
+ assert.equal(s.interact(b),'far');assert.equal(s.orderRepair(b),false);
  for(let i=0;i<60;i++)s.tick(.05);
- assert.equal(s.repair,null);assert.equal(s.player.working,false);
- assert.equal(b.hp,10);assert.equal(b.fire,1);
+ assert.equal(s.player.x,b.x+b.width/2);assert.equal(s.player.y,b.y+3);assert.equal(b.hp,10);
+ s.player.y=b.y+1.3;assert.equal(s.interact(b),'repair');assert.equal(s.orderRepair(b),true);
+ s.tick(.5);assert.equal(s.player.working,true);
+ s.tick(.05,{x:0,y:1});for(let i=0;i<10;i++)s.tick(.05,{x:0,y:1});
+ assert.equal(s.repair,null);assert.equal(s.player.working,false);assert.equal(b.hp,10);assert.equal(b.fire,1);
+ s.player.hp=0;s.player.y=b.y+1.3;s.repair=b;s.tick(.05);assert.equal(s.repair,null);
  });

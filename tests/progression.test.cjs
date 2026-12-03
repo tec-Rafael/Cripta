@@ -110,6 +110,31 @@ test('death resets coins, carried materials and unprotected XP', () => {
   reloaded.defeatBoss(15);assert.equal(reloaded.checkpoint,5);
   reloaded.defeatBoss(10);reloaded.die();assert.equal(reloaded.state.level,10);
  });
+ test('each defeated boss unlocks the next one five levels later, up to level 100',()=>{
+  const {create}=setup();const p=create();
+  assert.equal(p.nextBoss,5);
+  p.add(700);p.defeatBoss(p.nextBoss);assert.equal(p.checkpoint,5);assert.equal(p.nextBoss,10);
+  p.defeatBoss(p.nextBoss);assert.equal(p.checkpoint,10);assert.equal(p.nextBoss,15);
+  assert.equal(create().nextBoss,15);
+  for(let level=15;level<=100;level+=5)p.defeatBoss(level);
+  assert.equal(p.checkpoint,100);assert.equal(p.nextBoss,null);
+ });
+ test('the bear reports the checkpoint level of its own encounter',()=>{
+  const context=vm.createContext({Math,Date,canStand:()=>true,connectedEdge:()=>true,resourceDropMotion:()=>({settled:false})});
+  vm.runInContext(fs.readFileSync(path.join(root,'src/world/encounter.js'),'utf8'),context);
+  const result=vm.runInContext(`(()=>{
+  encounterRoutes=()=>({graph:new Map(Array.from({length:20},(_,i)=>[i,[]])),point:i=>({x:12+i,y:12})});
+  const map={spawn:{x:1,y:1},house:{x:1,y:1},tower:{x:45,y:45},stairs:[]};
+  const pawn={x:1,y:1,heading:{x:1,y:0}};
+  const defeated=[];
+  for(const bossLevel of [undefined,10,15]){
+   const e=createEncounter(map,pawn,'knight',()=>{},{level:bossLevel||5,boss:true,bossLevel,onDefeat:enemy=>defeated.push(enemy.bossLevel)});
+   for(const enemy of e.enemies)enemy.hp=0;e.update(.01);
+  }
+  return defeated.filter(level=>level!==null);
+  })()`,context);
+  assert.deepEqual(plain(result),[5,10,15]);
+ });
  test('encounters scale by level, introduce yellow enemies at three and spawn one boss',()=>{
  const context=vm.createContext({Math,Date,canStand:()=>true});
  vm.runInContext(fs.readFileSync(path.join(root,'src/world/encounter.js'),'utf8'),context);
@@ -142,7 +167,7 @@ test('ranged impact respects radius and knight shield; class upgrades preserve m
  assert.deepEqual(plain(result),{guarded:12,hit:9,missed:9,upgraded:12,max:15});
 });
 
-test('lancer pierces all aligned enemies within two cells, not beside or beyond',()=>{
+test('lancer pierces all aligned enemies within three cells, not beside or beyond',()=>{
  const context=vm.createContext({Math,Date,canStand:()=>true,connectedEdge:()=>true});
  vm.runInContext(fs.readFileSync(path.join(root,'src/world/encounter.js'),'utf8'),context);
  const result=vm.runInContext(`(()=>{
@@ -150,8 +175,21 @@ test('lancer pierces all aligned enemies within two cells, not beside or beyond'
  const map={spawn:{x:1,y:1},house:{x:1,y:1},tower:{x:20,y:20},stairs:[]};
  const pawn={x:2,y:2,heading:{x:1,y:0}};
  const e=createEncounter(map,pawn,'lancer',()=>{});
- for(const [x,y] of [[3,2],[3.8,2],[4.3,2],[3,3]])e.enemies.push({x,y,hp:20,kind:'gnome',config:hammerGnome,phase:'recover',timer:1,clock:0});
+ for(const [x,y] of [[3,2],[4.3,2],[4.9,2],[5.3,2],[3,3]])e.enemies.push({x,y,hp:20,kind:'gnome',config:hammerGnome,phase:'recover',timer:1,clock:0});
  e.attack(e.enemies[0]);e.update(.08);return e.enemies.map(enemy=>enemy.hp);
  })()`,context);
- assert.deepEqual(plain(result),[15,15,20,20]);
+ assert.deepEqual(plain(result),[15,15,15,20,20]);
+});
+test('knight sword reaches two cells in front, not beyond or far to the side',()=>{
+ const context=vm.createContext({Math,Date,canStand:()=>true,connectedEdge:()=>true});
+ vm.runInContext(fs.readFileSync(path.join(root,'src/world/encounter.js'),'utf8'),context);
+ const result=vm.runInContext(`(()=>{
+ encounterRoutes=()=>({graph:new Map(),point:()=>({x:12,y:12})});
+ const map={spawn:{x:1,y:1},house:{x:1,y:1},tower:{x:20,y:20},stairs:[]};
+ const pawn={x:2,y:2,heading:{x:1,y:0}};
+ const e=createEncounter(map,pawn,'knight',()=>{});
+ for(const [x,y] of [[3.9,2],[3.5,2.5],[4.5,2],[2,3.5]])e.enemies.push({x,y,hp:20,kind:'gnome',config:hammerGnome,phase:'recover',timer:1,clock:0});
+ e.attack(e.enemies[0]);e.update(.2);return e.enemies.map(enemy=>enemy.hp);
+ })()`,context);
+ assert.deepEqual(plain(result),[14,14,20,20]);
 });

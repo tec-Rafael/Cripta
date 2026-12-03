@@ -15,6 +15,8 @@ function Cut-Outlined($source,$rect){
   if($rect.Width -eq 192){
   # The actors start below the panel's top edge; discard its decorative corners.
   for($cy=0;$cy -lt 6;$cy++){for($cx=0;$cx -lt 192;$cx++){$crop.SetPixel($cx,$cy,[Drawing.Color]::Transparent)}}
+  # The Idle crop also catches a sliver of the panel's left border (x 0-4, y 48-83 here).
+  for($cy=0;$cy -lt $h;$cy++){for($cx=0;$cx -lt 6;$cx++){$crop.SetPixel($cx,$cy,[Drawing.Color]::Transparent)}}
   return $crop
  }
  # Retain only the main connected character/badge, discarding board-edge fragments.

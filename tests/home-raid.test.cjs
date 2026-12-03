@@ -27,9 +27,16 @@ test('real home map supports coastal raids, class switching, destruction and ren
  const fireFrames=[];const fireCtx=new Proxy({drawImage(image,...args){if(image===images.raidFire)fireFrames.push(args[0]);}},{get:(obj,key)=>obj[key]||(()=>{}),set:()=>true});
  for(const n of c.raid.nodes())n.drawRaid(fireCtx,images,64,64);const firstFire=fireFrames[0];fireFrames.length=0;c.raid.update(.2);
  for(const n of c.raid.nodes())n.drawRaid(fireCtx,images,64,64);assert.ok(fireFrames.length>0);assert.notEqual(fireFrames[0],firstFire);
+ // Repairs only start beside the building and never move the player.
+ assert.equal(c.raid.sim.orderRepair(building),false);
+ const box=c.houseFootprint(building.source);c.pawn.x=(box.left+box.right)/2;c.pawn.y=box.bottom+.8;
+ c.raid.sim.player.x=c.pawn.x;c.raid.sim.player.y=c.pawn.y;
  assert.equal(c.raid.sim.orderRepair(building),true);
+ const spot={x:c.pawn.x,y:c.pawn.y};
  let worked=false;const workTimes=[];
- for(let i=0;i<2400&&c.raid.repairing;i++){c.raid.update(.05);worked ||= c.raid.sim.player.working;if(c.raid.sim.player.working)workTimes.push(c.raid.sim.player.workTime);assert.equal(c.pawn.repairTime,c.raid.sim.player.working?c.raid.sim.player.workTime:null);}
+ for(let i=0;i<2400&&c.raid.repairing;i++){c.raid.update(.05);worked ||= c.raid.sim.player.working;if(c.raid.sim.player.working)workTimes.push(c.raid.sim.player.workTime);assert.equal(c.pawn.repairTime,c.raid.sim.player.working?c.raid.sim.player.workTime:null);assert.deepEqual({x:c.pawn.x,y:c.pawn.y},spot);}
+ assert.equal(c.pawn.repairTime,null);
+ assert.equal(c.raid.nodes().some(n=>n.x===building.x+.5&&n.y===building.y+1),false);
  assert.ok(workTimes.length>2);assert.ok(workTimes.every((t,i)=>i===0||t>workTimes[i-1]));assert.equal(worked,true);assert.equal(c.raid.repairing,false);assert.equal(building.hp,60);assert.equal(building.fire,0);assert.equal(building.source.raidFire,false);assert.equal(c.raid.sim.player.working,false);
  c.raid.sim.destroy(building);assert.ok(!c.map.decorations.includes(building.source));
 });

@@ -22,6 +22,8 @@ function createProgression({storage, key='cripta.player.xp.v1'}={}) {
   return {
     get state() { return state(); },
     get checkpoint(){return checkpoint;},
+    // Bosses guard every fifth level, one at a time, up to the saved checkpoint limit.
+    get nextBoss(){const next=checkpoint===1?5:checkpoint+5;return next<=100?next:null;},
     defeatBoss(level){if(level===checkpoint+5 || checkpoint===1 && level===5){checkpoint=level;totalXP=Math.max(totalXP,25*(level-1)*(level+2));save();}return state();},
     die(){totalXP=25*(checkpoint-1)*(checkpoint+2);save();return state();},
     add(amount) {

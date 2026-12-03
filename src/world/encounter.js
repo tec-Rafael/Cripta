@@ -1,6 +1,6 @@
 const combatClasses = {
-  knight: {hp:12, damage:6, range:1, interval:.4, impact:.18},
-  lancer: {hp:14, damage:5, range:2, interval:.45, impact:.07},
+  knight: {hp:12, damage:6, range:2, interval:.4, impact:.18},
+  lancer: {hp:14, damage:5, range:3, interval:.45, impact:.07},
   monk: {hp:9, damage:7, range:4, interval:1.3, impact:.65},
   archer: {hp:14, damage:4, range:6, interval:.7, impact:.44},
 };
@@ -87,7 +87,7 @@ function* encounterRoutesIncremental(map) {
   return {key,point,graph,nextStep,nearest};
 }
 
-function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false}={}){
+function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,bossLevel=5}={}){
   const routes=encounterRoutes(map), stats=scaledClass(id,level), enemies=[], coins=[], effects=[];
   const sites=[...routes.graph.keys()].map(routes.point).filter(p=>gap(p,map.spawn)>8 &&
     [map.house,map.tower].every(b=>Math.hypot(p.x-b.x-1,p.y-b.y-.72)>2) &&
@@ -179,7 +179,7 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false}
         const landing=landings[Math.floor(Math.random()*landings.length)]||{x:e.x,y:e.y};
         coins.push({kind:'coin',...landing,fromX:e.x,fromY:e.y,bornAt:Date.now(),age:0});
         enemies.splice(i,1);
-        onDefeat({kind:e.kind,xp:config.xp,bossLevel:e.kind==='bear'?5:null});continue;
+        onDefeat({kind:e.kind,xp:config.xp,bossLevel:e.kind==='bear'?bossLevel:null});continue;
       }
       e.clock+=dt;e.timer-=dt;e.moving=false;
       if(e.phase==='strike'){

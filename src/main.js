@@ -69,6 +69,23 @@ try {
     localStorage.setItem(testKey,'done');
   }
 } catch {}
+// One-time local burning house for the raid repair test.
+try {
+  const testKey='cripta.local.raid-repair-test.2026-11-29.v1';
+  const localGame=location.protocol==='file:' ||
+    ['http:','https:'].includes(location.protocol)&&['localhost','127.0.0.1','::1','[::1]'].includes(location.hostname);
+  if(localGame&&!localStorage.getItem(testKey)){
+    const key='cripta.home.buildings.v1';
+    const saved=JSON.parse(localStorage.getItem(key));
+    const buildings=Array.isArray(saved)?saved:[];
+    // Damage an existing player building; otherwise add a red house beside the main house.
+    let house=buildings.find(b=>['Blue','Red','Purple','Yellow'].includes(b?.color));
+    if(!house){house={model:'House1',color:'Red',x:31,y:31};buildings.push(house);}
+    Object.assign(house,{raidHp:20,raidFire:true});
+    localStorage.setItem(key,JSON.stringify(buildings));
+    localStorage.setItem(testKey,'done');
+  }
+} catch {}
 const homeInventory = createHomeInventory(canvas, pawn);
 function collectCoin(){
   wallet++;el('wallet').textContent=wallet;
@@ -214,7 +231,8 @@ function changeWorld(next) {
   map = next;
   map.dry = map.land.map((row,y) => row.map((cell,x) => cell && !map.pools[y][x]));
   pawn.spawn(map);
-  map.encounter=map.name==='Aventura'?createEncounter(map,pawn,pawn.character,collectCoin,{level:progression.state.level,boss:forceBossTest||(progression.state.level>=5&&progression.checkpoint<5),onDefeat:enemy=>{if(enemy.bossLevel){progression.defeatBoss(enemy.bossLevel);}progression.add(enemy.xp);map.encounter?.levelUp(progression.state.level);}}):null;
+  const bossLevel=progression.nextBoss;
+  map.encounter=map.name==='Aventura'?createEncounter(map,pawn,pawn.character,collectCoin,{level:progression.state.level,bossLevel:bossLevel??5,boss:forceBossTest||(bossLevel!==null&&progression.state.level>=bossLevel),onDefeat:enemy=>{if(enemy.bossLevel){progression.defeatBoss(enemy.bossLevel);}progression.add(enemy.xp);map.encounter?.levelUp(progression.state.level);}}):null;
   if(map.encounter)forceBossTest=false;
   homeConstruction.attach(map);
   homeInventory.attach(map);

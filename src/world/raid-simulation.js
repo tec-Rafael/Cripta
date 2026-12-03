@@ -92,7 +92,8 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   if(!target&&actor===sim.player)target={x:actor.x+actor.facing*config.range,y:actor.y,hp:1,visualOnly:true};
   if(!target||target.hp<=0&&!target.model)return;
   actor.cooldown=config.interval||1;actor.attackDuration=actor.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact+enemyTypes.yellowGnome.rest):actor.role==='monk'?.8:.38;actor.attack=actor.attackDuration;actor.facing=Math.sign(target.x-actor.x)||actor.facing;
-  if(config.range>2)sim.shots.push({x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,source:actor,target,damage:config.damage,time:0,delay:actor.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact):actor.role==='monk'?.35:.18,duration:.4,kind:actor.role==='monk'?'magic':actor.role==='yellow'?'acorn':'arrow'});
+  // Only shooters launch projectiles; long melee reach (lancer) still strikes directly.
+  if(['archer','monk','yellow'].includes(actor.role))sim.shots.push({x:actor.x,y:actor.y,fromX:actor.x,fromY:actor.y,source:actor,target,damage:config.damage,time:0,delay:actor.role==='yellow'?(enemyTypes.yellowGnome.windup+enemyTypes.yellowGnome.impact):actor.role==='monk'?.35:.18,duration:.4,kind:actor.role==='monk'?'magic':actor.role==='yellow'?'acorn':'arrow'});
   else if(!target.visualOnly)damage(target,config.damage);
  }
  function start(){
@@ -152,24 +153,27 @@ function createRaidPreview(level=3,random=Math.random,options={}){
  function end(victory=false){if(victory)for(const boat of sim.boats)sim.effects.push({kind:'explosion',x:boat.x,y:boat.y,time:0,duration:1,water:true});for(const a of sim.allies){if(a.hidden&&a.hp>0){a.hidden=false;a.x=a.home.x+a.home.width/2;a.y=a.home.y+1.3;}}sim.shots=[];sim.phase='repair';sim.enemies=[];sim.boats=[];if(sim.player.role!=='pawn')resetPlayer();sim.nextRaid=300+random()*300;sim.message='';}
  function needsRepair(b){return !!b&&!b.protected&&!b.ruined&&(b.hp<b.maxHp||b.resident?.dead);}
  function restore(b){b.ruined=false;b.hp=b.maxHp;b.fire=0;b.underAttack=0;b.lastHit=null;if(b.resident){const a=b.resident;assign(a,roles[b.model]);a.dead=false;a.hidden=false;a.x=b.x+b.width/2;a.y=b.y+1.3;a.path=[];}options.onRestore?.(b);effect('dust',base(b));}
+ // Repairs happen in place: the player must stand within one tile of the building's base.
+ const repairReach=1;
+ function contactPoint(actor,b){
+  const box=options.footprint?.(b)||{left:b.x,right:b.x+b.width,top:b.y,bottom:b.y+.85};
+  return {x:Math.max(box.left,Math.min(box.right,actor.x)),y:Math.max(box.top,Math.min(box.bottom,actor.y))};
+ }
+ function canRepair(b){return needsRepair(b)&&distance(sim.player,contactPoint(sim.player,b))<=repairReach;}
  function repairWith(actor,b,dt){
-  const goal=options.goal?.(b)||{x:b.x+b.width/2,y:b.y+1.3};
-  if(distance(actor,goal)>.8){
-   const before={x:actor.x,y:actor.y};move(actor,goal,3.8,dt);
-   actor.repairStalled=distance(actor,before)<.001?(actor.repairStalled||0)+dt:0;
-   // An unreachable repair point must not lock the player's controls forever.
-   if(actor.repairStalled>=2){actor.path=[];actor.moving=false;return true;}
-   return false;
-  }
-  actor.repairStalled=0;actor.workTime=(actor.workTime||0)+dt;
-  actor.working=true;actor.facing=1;b.repairTime=(b.repairTime||0)+dt;
-  if(Math.floor(b.repairTime*3)!==Math.floor((b.repairTime-dt)*3))effect('dust',goal);
+  const contact=contactPoint(actor,b);
+  if(distance(actor,contact)>repairReach){actor.working=false;return true;}
+  actor.workTime=(actor.workTime||0)+dt;
+  actor.working=true;actor.facing=Math.sign(contact.x-actor.x)||actor.facing;b.repairTime=(b.repairTime||0)+dt;
+  if(Math.floor(b.repairTime*3)!==Math.floor((b.repairTime-dt)*3))effect('dust',contact);
   if(b.repairTime>=6){restore(b);b.repairTime=0;actor.working=false;actor.moving=false;actor.path=[];return true;}return false;
  }
  function interact(b){
   if(sim.phase==='retreat')return 'unavailable';
   if(b?.ruined)return 'unavailable';
-  if(!b||distance(sim.player,{x:b.x+b.width/2,y:b.y+1})>3)return 'far';
+  if(!b)return 'far';
+  if(!['battle','arrival'].includes(sim.phase))return !needsRepair(b)?'intact':canRepair(b)?'repair':'far';
+  if(distance(sim.player,{x:b.x+b.width/2,y:b.y+1})>3)return 'far';
   if(['battle','arrival'].includes(sim.phase)){
    if(b.protected||b.ruined||!roles[b.model])return 'unavailable';
    if(sim.player.hp<=0)return 'unavailable';
@@ -178,7 +182,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   }
   return needsRepair(b)?'repair':'intact';
  }
- function orderRepair(b){if(['battle','arrival','retreat'].includes(sim.phase)||!needsRepair(b))return false;if(sim.repair!==b){b.repairTime=0;sim.player.path=[];sim.player.repath=0;sim.player.repairStalled=0;sim.player.workTime=0;}sim.repair=b;return true;}
+ function orderRepair(b){if(['battle','arrival','retreat'].includes(sim.phase)||!canRepair(b))return false;if(sim.repair!==b){b.repairTime=0;sim.player.path=[];sim.player.repath=0;sim.player.workTime=0;}sim.repair=b;return true;}
  function tick(dt,input={x:0,y:0}){
   sim.clock+=dt;
   for(const b of sim.buildings){
@@ -255,7 +259,7 @@ function createRaidPreview(level=3,random=Math.random,options={}){
    retreatTick(dt);
   }else{
    if(sim.level>=3){sim.nextRaid-=dt;if(sim.nextRaid<=0)start();}
-   if(sim.repair&&p.hp>0&&repairWith(p,sim.repair,dt))sim.repair=null;
+   if(sim.repair&&(p.hp<=0||repairWith(p,sim.repair,dt)))sim.repair=null;
 
   }
   for(const actor of [sim.player,...sim.allies,...sim.enemies]){
@@ -292,5 +296,5 @@ function createRaidPreview(level=3,random=Math.random,options={}){
   attack(player,target,config);
  }
 
- return Object.assign(sim,{tick,start,end,interact,orderRepair,playerAttack,destroy,needsRepair,walkable});
+ return Object.assign(sim,{tick,start,end,interact,orderRepair,playerAttack,destroy,needsRepair,canRepair,walkable});
 }

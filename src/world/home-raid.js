@@ -11,7 +11,24 @@ function raidBoatDock(point,nx,ny){
 }
 /* Adapter for raids on the real, persistent home map. */
 function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}){
- let preparing=null,sim=null,timer=300+Math.random()*300,lastRole='pawn',visualClock=0;
+ let preparing=null,sim=null,timer=300+Math.random()*300,lastRole='pawn',visualClock=0,pendingRepair=null;
+ const damaged=b=>b.kind==='house'&&b!==map.house&&b.color&&b.color!=='Black'&&((b.raidHp??60)<60||b.raidResidentDead);
+ // Same reach rule as the simulation: one tile from the building's ground footprint.
+ function nearHouse(house){const box=houseFootprint(house);return Math.hypot(pawn.x-Math.max(box.left,Math.min(box.right,pawn.x)),pawn.y-Math.max(box.top,Math.min(box.bottom,pawn.y)))<=1;}
+ function clickedHouse(canvas,event){
+  const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)*canvas.width/rect.width,y=(event.clientY-rect.top)*canvas.height/rect.height;
+  return homes().filter(b=>b.kind==='house').map(b=>({b,model:getBuildingModel(b.model)})).filter(({b,model})=>{
+   const p=canvas.worldToScreen({x:b.x+model.width/128,y:b.y+1});return Math.abs(x-p.x)<model.width/2&&y<p.y&&y>p.y-model.height;
+  }).sort((a,b)=>b.b.y-a.b.y)[0]?.b||null;
+ }
+ function requestRepair(b){
+  if(!sim.needsRepair(b))return false;
+  sim.player.x=pawn.x;sim.player.y=pawn.y;
+  if(!sim.canRepair(b)){notify('Aproxime-se da construção para reparar.');return true;}
+  const panel=document.getElementById('raid-repair');pawn.pause();inventory.stop();panel.showModal();
+  document.getElementById('raid-repair-confirm').onclick=()=>{inventory.stop();pawn.pause();sim.player.x=pawn.x;sim.player.y=pawn.y;sim.orderRepair(b);panel.close();};
+  return true;
+ }
  const active=()=>!!sim&&['arrival','battle','retreat'].includes(sim.phase);
  const homes=()=>map.decorations.filter(b=>b.kind==='house'||b.kind==='tower');
  function start(prepareOnly=false){
@@ -47,6 +64,7 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
    stepClear:clearStep,
    neighbors:p=>(routes.graph.get(routes.key(p.x,p.y))||[]).map(routes.point),
    goal:b=>{if(!goals.has(b))goals.set(b,routes.point(routes.nearest({x:b.x+b.width/2,y:b.y+1.2})));return goals.get(b);},
+   footprint:b=>b.source?.kind==='house'?houseFootprint(b.source):null,
    onRestore:b=>{b.source.raidHp=b.hp;b.source.raidFire=false;b.source.raidResidentDead=false;construction.saveRaidState();},
    onDestroy:b=>{const house=buildings[b.id];if(house.model==='House3')warehouse.clear(house);construction.destroyByRaid(house);clearMap.decorations=map.decorations;standCache.clear();edgeCache.clear();},
   });
@@ -59,14 +77,16 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
  function update(dt){
   visualClock+=dt;
   if(preparing){
-   if(construction.job){preparing=null;return;}
+   if(construction.job){preparing=null;pendingRepair=null;return;}
    const now=()=>typeof performance!=='undefined'?performance.now():Date.now(),deadline=now()+3;
    do{const result=preparing.next();if(result.done){preparing=null;break;}}while(now()<deadline);
+   // The click that prepared the routes continues straight to the repair dialog.
+   if(!preparing&&pendingRepair){const source=pendingRepair,b=sim?.buildings.find(item=>item.source===source);pendingRepair=null;if(b&&!active())requestRepair(b);}
    return;
   }
   if(!active()){
    if(sim&&!sim.repair){sim.clock+=dt;sim.effects=sim.effects.filter(e=>(e.time+=dt)<e.duration);}
-   if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.relocate(p.x,p.y);pawn.face(p.facing);pawn.setRepairWork(p.working?p.workTime:null);if(!sim.repair){p.working=false;pawn.pause();}}
+   if(sim?.repair){inventory.stop();const p=sim.player;p.x=pawn.x;p.y=pawn.y;sim.level=2;sim.tick(dt);sim.level=level();pawn.face(p.facing);pawn.setRepairWork(p.working?p.workTime:null);if(!sim.repair){p.working=false;pawn.setRepairWork(null);pawn.pause();}}
    if(level()>=3&&!construction.job&&!sim?.repair){timer-=dt;if(timer<=0){timer=300+Math.random()*300;start();}}
    return;
   }
@@ -79,12 +99,17 @@ function createHomeRaid(map,pawn,{level,construction,warehouse,inventory,notify}
  }
  function interact(canvas,event){
   if(preparing)return true;
-  if(!sim){if(!homes().some(b=>(b.raidHp??60)<60||b.raidResidentDead))return false;start(true);return true;}
+  if(!sim){
+   const house=clickedHouse(canvas,event);
+   if(!house||!damaged(house))return false;
+   if(!nearHouse(house)){notify('Aproxime-se da construção para reparar.');return true;}
+   if(start(true))pendingRepair=house;return true;
+  }
   const rect=canvas.getBoundingClientRect(),x=(event.clientX-rect.left)*canvas.width/rect.width,y=(event.clientY-rect.top)*canvas.height/rect.height;
   const enemy=sim.enemies.filter(e=>e.hp>0&&!e.hidden).map(e=>({e,p:canvas.worldToScreen(e)})).filter(v=>Math.hypot(x-v.p.x,y-v.p.y+25)<42).sort((a,b)=>Math.hypot(x-a.p.x,y-a.p.y)-Math.hypot(x-b.p.x,y-b.p.y))[0];
   if(enemy){sim.playerAttack(enemy.e);return true;}
   const b=sim.buildings.filter(b=>!b.ruined&&map.decorations.includes(b.source)).find(b=>{const p=canvas.worldToScreen({x:b.x+b.width/2,y:b.y+1});return Math.abs(x-p.x)<b.width*32&&y<p.y&&y>p.y-getBuildingModel(b.model).height;});
-  if(b&&!active()){if(!sim.needsRepair(b))return false;if(Math.hypot(pawn.x-b.x-b.width/2,pawn.y-b.y-1)>3){notify('Aproxime-se da construção para reparar.');return true;}const panel=document.getElementById('raid-repair');panel.showModal();document.getElementById('raid-repair-confirm').onclick=()=>{inventory.stop();pawn.pause();sim.orderRepair(b);panel.close();};return true;}
+  if(b&&!active())return requestRepair(b);
   if(!active())return false;
   if(b){sim.player.x=pawn.x;sim.player.y=pawn.y;const result=sim.interact(b);if(result==='far')notify('Aproxime-se da construção.');return true;}
   sim.playerAttack();return true;
