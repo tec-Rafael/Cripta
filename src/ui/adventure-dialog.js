@@ -25,7 +25,7 @@ function createAdventureDialog() {
   const actions = dialog.querySelector('.dialog-actions');
   const route=document.createElement('div');
   route.className='adventure-map-route';route.hidden=true;
-  route.innerHTML='<svg viewBox="0 0 600 320" preserveAspectRatio="none" aria-hidden="true"><path d="M 85 230 C 160 230 155 95 260 95 S 445 100 480 45"/></svg><button type="button" class="adventure-map-emblem" aria-label="Selecionar aventura"><img src="assets/enemies/mbqmms-reference/Badge.png" alt=""></button>';
+  route.innerHTML='<svg viewBox="0 0 600 320" preserveAspectRatio="none" aria-hidden="true"><path d="M 85 230 C 160 230 155 95 260 95 S 445 100 480 45"/></svg><button type="button" class="adventure-map-emblem" aria-label="Selecionar aventura"><img src="assets/enemies/bear/Badge.png" alt=""></button>';
   dialog.querySelector('.adventure-panel').append(route);
   route.querySelector('button').onclick=()=>confirm?.();
   let confirm = null;

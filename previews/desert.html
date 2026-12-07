@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Cripta · Prévia do deserto</title>
+</head>
+<body>
+<script>
+// Loads the real game page and adds the desert preview script before main.js,
+// so the preview always follows the current game. Requires an HTTP server.
+fetch('../index.html').then(response => response.text()).then(html => {
+  const scripts = [...html.matchAll(/<script src="([^"]+)" defer><\/script>/g)].map(match => match[1]);
+  scripts.splice(scripts.indexOf('src/main.js'), 0, 'previews/desert-world.js');
+  html = html
+    .replace(/<script src="[^"]+" defer><\/script>\s*/g, '')
+    .replace('<head>', '<head><base href="../">')
+    .replace(/<title>[^<]*<\/title>/, '<title>Cripta · Prévia do deserto</title>')
+    .replace('</body>', scripts.map(src => `<script src="${src}"><\/script>`).join('\n') + '\n</body>');
+  document.open();
+  document.write(html);
+  document.close();
+}).catch(error => { document.body.textContent = 'Abra esta prévia por um servidor HTTP: ' + error.message; });
+</script>
+</body>
+</html>
