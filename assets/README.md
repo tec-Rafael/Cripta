@@ -10,9 +10,13 @@ Pastas marcadas como **reserva** não são carregadas hoje e ficam disponíveis 
 | `enemies/gnome/` | Gnomo de martelo: `Idle`, `Run`, `Strike-Combat` (quadros de 192 px) e `Badge`. | Em uso |
 | `enemies/yellow-gnome/` | Gnomo de estilingue: `Idle`, `Run`, `Strike` (24 quadros de 192 px) e `Badge`. | Em uso |
 | `enemies/bear/` | Urso, o chefe: `Idle`, `Run` (192 px), `Strike` (256 px) e `Badge`. | Em uso |
+| `enemies/minotaur/` | Minotauro, chefe do deserto: `Idle`, `Run`, `Strike` (quadros de 280 px) e `Badge`. Os quadros soltos recortados do GIF ficam em `idle/`, `run/`, `attack/` e `emblem/`. | Em uso |
+| `enemies/hyena/` | Hiena do deserto, mesmo formato (quadros de 120 px). Em `Strike` o osso arremessado foi removido e o jogo o desenha a parte; em `attack/` o osso continua nos quadros originais. | Em uso |
+| `enemies/snake/` | Cobra do deserto, mesmo formato (quadros de 168 px). | Em uso |
 | `boats/` | Barcos e cavalos-marinhos animados, 24 quadros. `boat-empty.png` é o barco das invasões; os demais são reserva. | Em uso / reserva |
 | `fences/` | Cerca da obra: `fence-v4-horizontal`, `-vertical` e `-post`. Os cantos `-corner` são reserva. | Em uso / reserva |
 | `tools/shovel/` | Pá: ícone e animações do Pawn (repouso, corrida e escavação, 192 px). | Reserva |
+| `desert/cactus/` | Cactos do deserto, a partir de `tiny-swords/Terrain/Resources/Wood/Trees/cacto.png` (fundo removido): `Cactus1` a `Cactus4` (8 quadros de 144×192, no formato das árvores) e `Stump1` a `Stump4`. | Em uso |
 | `ui/` | Peças de interface próprias: painéis de construção, pergaminho, barras de vida e XP, moedas e cursores. | Em uso |
 
 ## Origem e licença

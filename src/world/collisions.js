@@ -89,10 +89,18 @@ function canStand(map, player, px, py) {
       const base=rockFootprint(item);
       return ((px-base.x)/(base.rx+feet.x))**2+((py-base.y)/(base.ry+feet.y))**2<1;
     }
+    if(item.kind==='mine'){
+      // A destroyed mine is rubble the player can walk over.
+      if(item.state==='ruin')return false;
+      return px+feet.x>item.x+.1&&px-feet.x<item.x+2.9&&py+feet.y>item.y-.1&&py-feet.y<item.y+.78;
+    }
+    if(item.kind==='villageHouse'||item.kind==='villageTower')
+      return px+feet.x>item.x+.2&&px-feet.x<item.x+1.8&&py+feet.y>item.y-.2&&py-feet.y<item.y+.72;
     if (item.kind !== 'tree' && item.kind !== 'rock' && item.kind !== 'gold') return false;
     const tree = item.kind === 'tree';
     const base = tree ? (item.variant <= 2 ? .92 : .71) : .55;
-    const halfWidth = tree ? [.17,.15,.11,.09][item.variant-1] : item.kind === 'gold' ? (item.variant % 2 === 0 ? .55 : .45) : item.variant>=3 ? .55 : .28*rockScale(item);
+    // Cacti are wider than the tree trunks they replace in the desert.
+    const halfWidth = tree ? (map.desert ? [.3,.25,.2,.32] : [.17,.15,.11,.09])[item.variant-1] : item.kind === 'gold' ? (item.variant % 2 === 0 ? .55 : .45) : item.variant>=3 ? .55 : .28*rockScale(item);
     return Math.abs(px - item.x - .5) < halfWidth + feet.x &&
            Math.abs(py - item.y - base) < (tree ? .07 : item.kind === 'gold' ? .24 : .20) + feet.y;
   });

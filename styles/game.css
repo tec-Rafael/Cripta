@@ -411,6 +411,9 @@ main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .adventure-map-emblem { position:absolute;left:8%;top:38%;width:140px;height:150px;border:0;background:radial-gradient(ellipse,#76a060a6, #76a06044 56%,transparent 72%);cursor:url('../assets/ui/cursor-02.png') 9 1,pointer;transition:transform .18s; }
 .adventure-map-emblem img { width:120px;height:120px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 5px 0 #45563733); }
 .adventure-map-emblem:hover,.adventure-map-emblem:focus-visible { transform:translateY(-5px) scale(1.06); }
+.adventure-map-emblem.next-adventure { left:80%;top:26%;margin:-75px 0 0 -70px;background:radial-gradient(ellipse,#d9b46ba6, #d9b46b44 56%,transparent 72%); }
+.adventure-map-emblem.next-adventure:disabled { background:radial-gradient(ellipse,#8c8c8c99, #8c8c8c33 56%,transparent 72%);filter:grayscale(1) brightness(.8);cursor:url('../assets/ui/cursor-03.png') 14 14,not-allowed; }
+.adventure-map-emblem:disabled:hover,.adventure-map-emblem:disabled:focus-visible { transform:none; }
 @media(max-width:480px){
  #adventure-dialog.map-view { border-width:24px 22px 32px;padding:8px 0; }
  #adventure-dialog.map-view #adventure-title { font-size:22px;min-height:76px; }
@@ -418,6 +421,7 @@ main { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
  #adventure-dialog.map-view .adventure-panel { min-height:280px; }
  .adventure-map-emblem { left:1%;width:120px; }
  .adventure-map-emblem img { width:108px;height:108px; }
+ .adventure-map-emblem.next-adventure { left:78%;margin:-75px 0 0 -60px; }
 }
 @media(prefers-reduced-motion:reduce){.adventure-map-emblem{transition:none;}}
 

@@ -101,9 +101,9 @@ test('adventure enemies and effects remain within their real sprite sheets in ev
  const pawn={...map.spawn,depth(){return this.y;},draw(){}},canvas={clientWidth:1280,clientHeight:720,getContext:()=>ctx};
  const draw=c.createScene(canvas,images,{matches:false});
  const configs=vm.runInContext('enemyTypes',c);map.encounter={hp:10,coins:[],enemies:[],effects:[]};
- for(const kind of ['gnome','yellowGnome','bear'])for(const phase of ['patrol','strike','recover'])for(const clock of [0,.01,.1,.39,.65,.9,1.5,12]){
+ for(const kind of ['gnome','yellowGnome','bear','snake','hyena','minotaur'])for(const phase of ['patrol','strike','recover'])for(const clock of [0,.01,.1,.39,.65,.9,1.5,12]){
   map.encounter.enemies=[{kind,x:pawn.x+1,y:pawn.y,config:configs[kind],hp:configs[kind].hp,phase,clock,facing:clock>.5?-1:1,moving:clock>.1}];
-  map.encounter.effects=[{kind:'dust',x:pawn.x,y:pawn.y,left:.4,duration:.8},{kind:'pulse',x:pawn.x,y:pawn.y,left:.1},{kind:'arrow',x:pawn.x,y:pawn.y,arc:30,angle:1},{kind:'enemyShot',x:pawn.x,y:pawn.y}];draw(map,pawn,1200);
+  map.encounter.effects=[{kind:'dust',x:pawn.x,y:pawn.y,left:.4,duration:.8},{kind:'pulse',x:pawn.x,y:pawn.y,left:.1},{kind:'arrow',x:pawn.x,y:pawn.y,arc:30,angle:1},{kind:'enemyShot',x:pawn.x,y:pawn.y},{kind:'enemyShot',x:pawn.x,y:pawn.y,age:.2,sprite:'bone'}];draw(map,pawn,1200);
  }
 });
 test('raid actors, passengers, spell targeting and repair rendering use valid sprites',async()=>{

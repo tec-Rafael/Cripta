@@ -5,7 +5,8 @@ const MapGenerator = (() => {
   const mask = () => Array.from({ length: size }, () => Array(size).fill(false));
   const has = (grid, x, y) => Boolean(grid[y]?.[x]);
 
-  function generate(random = Math.random, { distantTower = true } = {}) {
+  function generate(random = Math.random, { distantTower = true, biome = 'forest' } = {}) {
+    const desert = biome === 'desert';
     const integer = (min, max) => min + Math.floor(random() * (max - min + 1));
     const land = mask(), wet = mask(), raised = mask(), paths = mask(), pools = mask();
     const stairs = [];
@@ -36,12 +37,13 @@ const MapGenerator = (() => {
     const reserved = mask();
     // Open tracks join every stair landing to the same north-south trail.
     const trailX = 7;
-    for (let y = 2; y < size-1; y++) paths[y][trailX] = true;
+    // The desert is flat open ground: no mountains and so no trails or stairs to join.
+    if (!desert) for (let y = 2; y < size-1; y++) paths[y][trailX] = true;
     const tracks = [14, 30, 46];
-    for (const y of tracks) {
+    for (const y of desert ? [] : tracks) {
       for (let x = trailX; x <= size-7; x++) paths[y][x] = true;
     }
-    for (const track of tracks) {
+    for (const track of desert ? [] : tracks) {
       for (const sector of [8, 20, 32]) {
         if (random() < .16 && sector !== 20) continue;
         const left = sector + integer(1, 3);
@@ -129,7 +131,8 @@ const MapGenerator = (() => {
     }
     connectDoor(house);
     connectDoor(tower);
-    const targetPools = integer(22, 40);
+    // Same draw as the forest; the desert keeps only a quarter of the pools, as oases.
+    const targetPools = desert ? Math.ceil(integer(22, 40) / 4) : integer(22, 40);
     let poolCount = 0;
     for (let attempt=0; attempt<500 && poolCount<targetPools; attempt++) {
       const x = integer(2,size-4), y = integer(2,size-4);
@@ -155,10 +158,62 @@ const MapGenerator = (() => {
     while (lanes.length && sheep.length < flockSize) {
       const {x,y} = lanes.splice(integer(0, lanes.length - 1), 1)[0];
       if (![x,x+1,x+2].every(col => land[y][col] && surface[y][col] && !raised[y][col] && !paths[y][col] && !reserved[y][col])) continue;
-      for (let col=x; col<=x+2; col++) reserved[y][col] = true;
+      // The desert drops its sheep, so their grazing rows must not block buildings.
+      if (!desert) for (let col=x; col<=x+2; col++) reserved[y][col] = true;
       sheep.push({kind:'sheep', x,y, origin:x, phase:integer(0,15), speed:.38+random()*.22});
     }
-    const decorations = [house, tower];
+    // Desert only: villages and, rarely, gold mines. Both keep a free ring around them.
+    const structures = [];
+    if (desert) {
+      const free = (x0, y0, x1, y1) => {
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          if (!has(land,x,y) || has(raised,x,y) || has(paths,x,y) || has(reserved,x,y) ||
+              has(pools,x,y) || has(wet,x,y)) return false;
+        }
+        return true;
+      };
+      const claim = (x0, y0, x1, y1, log) => {
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          if (!reserved[y][x]) { reserved[y][x] = true; log?.push([x, y]); }
+        }
+      };
+      // Isolated villages: a watchtower with 4-7 cottages around it, 2-3 villages per world, far from each other.
+      const wanted = integer(2, 3), centers = [];
+      for (let attempt = 0, built = 0; attempt < 400 && built < wanted; attempt++) {
+        const cx = integer(6, size-8), cy = integer(6, size-5);
+        if (Math.hypot(cx+1-spawn.x, cy-spawn.y) < 9 || centers.some(c => Math.hypot(c.x-cx, c.y-cy) < 16)) continue;
+        const log = [], parts = [];
+        const place = (kind, x, y) => {
+          if (!free(x-1, y-2, x+2, y+1)) return false;
+          claim(x-1, y-1, x+2, y+1, log);
+          parts.push({kind, x, y, phase:integer(0, 3)});
+          return true;
+        };
+        if (!place('villageTower', cx, cy)) continue;
+        const slots = [[-4,0],[4,0],[-2,3],[2,3],[-2,-3],[2,-3],[-6,3],[6,3],[-6,-3],[6,-3],
+          [-4,6],[4,6],[0,6],[-8,0],[8,0],[0,-6],[-4,-6],[4,-6]].sort(() => random() - .5);
+        const target = integer(4, 7);
+        let houses = 0;
+        for (const [dx, dy] of slots) {
+          if (houses >= target) break;
+          if (place('villageHouse', cx+dx, cy+dy)) houses++;
+        }
+        if (houses < 4) { for (const [x, y] of log) reserved[y][x] = false; continue; }
+        structures.push(...parts);
+        centers.push({x:cx, y:cy});
+        built++;
+      }
+      // Each valid site has a low chance, so many worlds have none and few have more than two.
+      for (let attempt = 0, mines = 0; attempt < 80 && mines < 3; attempt++) {
+        const x = integer(3, size-7), y = integer(4, size-3);
+        if (Math.hypot(x+1-spawn.x, y-spawn.y) < 7 || !free(x-1, y-2, x+3, y+1)) continue;
+        if (random() >= .02) continue;
+        claim(x-1, y-1, x+3, y+1);
+        structures.push({kind:'mine', x, y, hp:30, maxHp:30, state:'active', clock:0});
+        mines++;
+      }
+    }
+    const decorations = [house, tower, ...structures];
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const phase = integer(0, 15);
@@ -175,6 +230,8 @@ const MapGenerator = (() => {
         else if (chance < .36) kind = 'bush';
         else if (chance < .46) kind = 'rock';
 
+        // Desert, sparse: a quarter of the rocks, an eighth of the trees (drawn as cacti) and a quarter of the bushes (drawn dry); no wet-shore plants.
+        if (desert && !(kind === 'rock' && phase % 4 === 0) && !(kind === 'tree' && phase % 8 === 0) && !(kind === 'bush' && !wet[y][x] && phase % 4 === 0)) kind = null;
         if (kind) decorations.push({ x, y, kind, phase, hill: raised[y][x], variant: integer(1, 4) });
       }
     }
@@ -227,9 +284,9 @@ const MapGenerator = (() => {
     for (const item of scenery) if (item.hill) item.hill = heights[item.y][item.x];
     // Convert existing clear rock sites without changing the stable home's seed.
     for (const item of scenery) {
-      if (item.kind === 'rock' && (item.x*17+item.y*31)%5 === 0) item.kind = 'gold';
+      if (!desert && item.kind === 'rock' && (item.x*17+item.y*31)%5 === 0) item.kind = 'gold';
     }
-    return { land, wet, raised, heights, layers, pools, paths, surface, stairs, decorations:scenery.filter(item=>item.kind!=='rock'||item.variant>=3), sheep, spawn, house, tower, theme };
+    return { land, wet, raised, heights, layers, pools, paths, surface, stairs, decorations:scenery.filter(item=>item.kind!=='rock'||item.variant>=3), sheep:desert?[]:sheep, spawn, house, tower, theme, biome, desert, seed:integer(0, 9999) };
   }
   function generateHome() {
     // A stable seed keeps the same landscape, house and tower after a reload.

@@ -5,12 +5,24 @@ const combatClasses = {
   archer: {hp:14, damage:4, range:6, interval:.7, impact:.44},
 };
 // coins: gold coins dropped at level 1; scaled by enemyCoins. The boss bear pays the most.
-const hammerGnome = {xp:30, coins:2, hp:9, damage:4, sight:8, reach:.9, speed:2, windup:.25, impact:.1, tolerance:.2, rest:.6};
-const enemyTypes={gnome:hammerGnome,yellowGnome:{xp:45,coins:3,hp:8,damage:3,sight:10,reach:4,speed:1.8,windup:.55,impact:.1,tolerance:0,rest:.8,radius:.6},bear:{xp:250,coins:25,hp:90,damage:8,sight:12,reach:1.5,speed:1.8,patrolSpeed:1,windup:.4,impact:.07,tolerance:.25,rest:.45}};
+const hammerGnome = {xp:30, coins:2, hp:9, damage:3, sight:8, reach:.9, speed:2, windup:.25, impact:.1, tolerance:.2, rest:.6};
+const enemyTypes={gnome:hammerGnome,yellowGnome:{xp:45,coins:3,hp:8,damage:2,sight:10,reach:4,speed:1.8,windup:.55,impact:.1,tolerance:0,rest:.8,radius:.6},bear:{xp:250,coins:25,hp:90,damage:6,sight:12,reach:1.5,speed:1.8,patrolSpeed:1,windup:.4,impact:.07,tolerance:.25,rest:.45},
+  // Desert enemies: tougher than their forest counterparts, with faster attacks, more damage and bigger rewards.
+  snake:{xp:60,coins:4,hp:16,damage:4,sight:9,reach:1.1,speed:2.4,windup:.2,impact:.07,tolerance:.2,rest:.4},
+  hyena:{xp:90,coins:6,hp:18,damage:3,sight:11,reach:4.5,speed:1.5,windup:.5,impact:.1,tolerance:0,rest:.8,radius:.6,ranged:true,shotSpeed:5},
+  minotaur:{xp:600,coins:60,hp:140,damage:8,sight:13,reach:1.9,speed:2.1,patrolSpeed:1.1,windup:.32,impact:.06,tolerance:.3,rest:.32}};
+// Bosses guard every fifth level; the bear rules the forest and the minotaur the desert.
+const bossKinds=['bear','minotaur'];
+// The desert sends snakes up to level 6; from level 7 hyenas join them (one of each at least, then a coin toss),
+// and the horde is as big as the forest's.
+const desertHorde=(level,index)=>level<=6||index===0?'snake':index===1||Math.random()<.5?'hyena':'snake';
+const desertBoss=['minotaur','snake','hyena','snake'];
 // Each level adds 25% of the base coin reward.
 function enemyCoins(kind,level){return Math.round(enemyTypes[kind].coins*(1+.25*(Math.max(1,level)-1)));}
 function scaledClass(id,level){const base=combatClasses[id];return {...base,hp:Math.round(base.hp*(1+.12*(level-1))),damage:Math.round(base.damage*(1+.08*(level-1)))};}
 const encounterSize = {min:4,max:6};
+// A gold mine pays the same fixed gold whatever the player's level: coins x value.
+const mineReward = {coins:5, value:2}, mineBlast = .9;
 const gap = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
 function visible(map,a,b) {
   const steps = Math.ceil(gap(a,b)*8);
@@ -38,7 +50,7 @@ function* encounterRoutesIncremental(map) {
   const staticMap={...map,sheep:[],decorations:[]};
   const byCell=new Map();
   for (const item of map.decorations) {
-    if (!['house','tower','rock','tree','gold'].includes(item.kind)) continue;
+    if (!['house','tower','rock','tree','gold','mine','villageHouse','villageTower'].includes(item.kind)) continue;
     for(let dy=item.kind==='house'?-Math.ceil(getBuildingModel(item.model).height/64):-1;dy<=1;dy++) for(let dx=-1;dx<=(item.kind==='house'?getBuildingModel(item.model).width/64:2);dx++) {
       const k=key(item.x+dx,item.y+dy);
       if(!byCell.has(k)) byCell.set(k,[]);
@@ -92,15 +104,29 @@ function* encounterRoutesIncremental(map) {
 
 function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,bossLevel=5}={}){
   const routes=encounterRoutes(map), stats=scaledClass(id,level), enemies=[], coins=[], effects=[];
+  // Gold mines are targets like enemies, but never move or fight back.
+  const mineTargets=(map.decorations||[]).filter(d=>d.kind==='mine').map(m=>({kind:'mine',mine:m,x:m.x+1.5,y:m.y+.55,
+    get hp(){return m.hp;},set hp(value){m.hp=value;}}));
+  const targets=()=>[...enemies,...mineTargets.filter(t=>t.mine.state==='active'&&t.hp>0)];
+  function dropMineGold(t){
+    for(let i=0;i<mineReward.coins;i++){
+      const p={x:t.x-1.1+i*2.2/(mineReward.coins-1),y:t.mine.y+1.3+(i%2)*.25};
+      const spot=canStand(map,p,p.x,p.y)?p:{x:t.x,y:t.mine.y+1.3};
+      coins.push({kind:'coin',...spot,value:mineReward.value,fromX:t.x,fromY:t.y,bornAt:Date.now(),age:0});
+    }
+  }
   const sites=[...routes.graph.keys()].map(routes.point).filter(p=>gap(p,map.spawn)>8 &&
     [map.house,map.tower].every(b=>Math.hypot(p.x-b.x-1,p.y-b.y-.72)>2) &&
     canStand(map,p,p.x,p.y) &&
     !map.stairs.some(s=>s.x===Math.floor(p.x)&&s.y===Math.floor(p.y)));
-  const count=boss?4:3+Math.min(level,20)+Math.floor(Math.random()*3);
+  const desert=Boolean(map.desert);
+  // Gentle hordes: 3 or 4 enemies at level 1, about 8 at level 10, 14 at level 20 (the desert uses the same sizes).
+  const count=boss?(desert?desertBoss.length:3):2+Math.ceil(Math.min(level,20)*.6)+Math.floor(Math.random()*2);
   while(enemies.length<count && sites.length){
     if(boss&&enemies.length)sites.sort((a,b)=>gap(a,enemies[0])-gap(b,enemies[0]));
     const p=sites.splice(Math.floor(Math.random()*(boss&&enemies.length?Math.min(8,sites.length):sites.length)),1)[0];
-    const kind=boss?(enemies.length===0?'bear':enemies.length===3?'yellowGnome':'gnome'):level>=3&&(enemies.length===0||Math.random()<.35)?'yellowGnome':'gnome';
+    const kind=desert?(boss?desertBoss[enemies.length]:desertHorde(level,enemies.length)):
+      boss?(enemies.length===0?'bear':enemies.length===2?'yellowGnome':'gnome'):level>=3&&(enemies.length===0||Math.random()<.35)?'yellowGnome':'gnome';
     const base=enemyTypes[kind],config={...base,xp:Math.round(base.xp*(1+.10*(level-1))),coins:enemyCoins(kind,level),hp:Math.round(base.hp*(1+.10*(level-1))),damage:Math.round(base.damage*(1+.06*(level-1)))};
     enemies.push({...p,kind,config,hp:config.hp,phase:'patrol',timer:0,facing:1,clock:0});
   }
@@ -109,10 +135,10 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
   function attack(selected){
     if(cooldown>0||guard||hp<=0)return 'busy';
     const ranged=id==='archer'||id==='monk';
-    if(ranged&&(!selected||!enemies.includes(selected)||selected.hp<=0))return 'select';
+    if(ranged&&(!selected||!targets().includes(selected)||selected.hp<=0))return 'select';
     if(selected&&gap(selected,pawn)>stats.range+.25)return 'range';
     if(selected&&!visible(map,pawn,selected))return 'blocked';
-    const target=enemies.filter(e=>e.hp>0&&(!selected||selected===e)&&gap(e,pawn)<=stats.range+.25&&visible(map,pawn,e))
+    const target=targets().filter(e=>e.hp>0&&(!selected||selected===e)&&gap(e,pawn)<=stats.range+.25&&visible(map,pawn,e))
       .sort((a,b)=>gap(a,pawn)-gap(b,pawn))[0];
     if((id==='archer'||id==='monk')&&!target)return;
     const aim=target?{x:target.x-pawn.x,y:target.y-pawn.y}:pawn.heading;
@@ -134,7 +160,7 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
       }
       return;
     }
-    const hits=enemies.filter(e=>{
+    const hits=targets().filter(e=>{
       const x=e.x-pawn.x,y=e.y-pawn.y;
       if(gap(e,pawn)>stats.range+(id==='lancer'?0:.2)||!visible(map,pawn,e))return false;
       if(id==='monk')return mark&&gap(e,mark)<.5;
@@ -152,6 +178,14 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
       return;
     }
     cooldown=Math.max(0,cooldown-dt);
+    for(const t of mineTargets){
+      const m=t.mine;
+      if(m.state==='active'&&m.hp<=0){
+        m.hp=0;m.state='destroying';m.clock=0;
+        effects.push({kind:'dust',x:t.x,y:t.y+.4,left:.8,duration:.8});
+        dropMineGold(t);
+      }else if(m.state==='destroying'){m.clock+=dt;if(m.clock>=mineBlast)m.state='ruin';}
+    }
     if(swing){
       swing.time+=dt;
       if(!swing.hit&&swing.time>=stats.impact){impact();swing.hit=true;}
@@ -182,7 +216,7 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
         const landing=landings[Math.floor(Math.random()*landings.length)]||{x:e.x,y:e.y};
         coins.push({kind:'coin',...landing,value:config.coins??1,fromX:e.x,fromY:e.y,bornAt:Date.now(),age:0});
         enemies.splice(i,1);
-        onDefeat({kind:e.kind,xp:config.xp,bossLevel:e.kind==='bear'?bossLevel:null});continue;
+        onDefeat({kind:e.kind,xp:config.xp,bossLevel:bossKinds.includes(e.kind)?bossLevel:null});continue;
       }
       e.clock+=dt;e.timer-=dt;e.moving=false;
       if(e.phase==='strike'){
@@ -195,11 +229,11 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
         if(e.timer<=0){
           const x=pawn.x-e.x,y=pawn.y-e.y;
           const blocked=guard && x*pawn.heading.x+y*pawn.heading.y<=0;
-          if(e.kind==='yellowGnome'){
+          if(config.ranged){
             if(gap(e,pawn)<=config.reach && visible(map,e,pawn)){
               const start={x:e.x+e.facing*.4,y:e.y},target={x:pawn.x,y:pawn.y};
-              const duration=Math.max(.12,gap(start,target)/8);
-              effects.push({kind:'enemyShot',...start,start,target,left:duration,duration,age:0,damage:config.damage,radius:config.radius});
+              const duration=Math.max(.12,gap(start,target)/(config.shotSpeed||8));
+              effects.push({kind:'enemyShot',...start,start,target,left:duration,duration,age:0,damage:config.damage,radius:config.radius,sprite:e.kind==='hyena'?'bone':null});
             }
           }
           else if(!blocked&&gap(e,pawn)<=config.reach+config.tolerance&&x*e.dx+y*e.dy>=0&&visible(map,e,pawn))
@@ -249,6 +283,6 @@ function createEncounter(map,pawn,id,reward,{onDefeat=()=>{},level=1,boss=false,
       if(resourceDropMotion(coin,Date.now()).settled&&gap(coin,pawn)<.8&&visible(map,coin,pawn)){coins.splice(i,1);reward(coin.value??1);}
     }
   }
-  return {enemies,coins,effects,attack,update,stats,id,get deathTime(){return deathTime;},get hp(){return hp;},get swing(){return swing;},
+  return {enemies,mineTargets,coins,effects,attack,update,stats,id,get deathTime(){return deathTime;},get hp(){return hp;},get swing(){return swing;},
     levelUp(level){const next=scaledClass(id,level),gain=next.hp-stats.hp;Object.assign(stats,next);if(hp>0)hp=Math.min(stats.hp,hp+Math.max(0,gain));},get guarding(){return guard;},setGuard(value){guard=id==='knight'&&value&&!swing;}};
 }

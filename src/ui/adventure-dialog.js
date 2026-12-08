@@ -25,9 +25,17 @@ function createAdventureDialog() {
   const actions = dialog.querySelector('.dialog-actions');
   const route=document.createElement('div');
   route.className='adventure-map-route';route.hidden=true;
-  route.innerHTML='<svg viewBox="0 0 600 320" preserveAspectRatio="none" aria-hidden="true"><path d="M 85 230 C 160 230 155 95 260 95 S 445 100 480 45"/></svg><button type="button" class="adventure-map-emblem" aria-label="Selecionar aventura"><img src="assets/enemies/bear/Badge.png" alt=""></button>';
+  route.innerHTML='<svg viewBox="0 0 600 320" preserveAspectRatio="none" aria-hidden="true"><path d="M 85 230 C 160 230 155 95 260 95 S 445 100 480 45"/></svg><button type="button" class="adventure-map-emblem" aria-label="Selecionar aventura"><img src="assets/enemies/bear/Badge.png" alt=""></button><button type="button" class="adventure-map-emblem next-adventure" aria-label="Aventura do Minotauro: deserto"><img src="assets/enemies/minotaur/emblem/emblem.png" alt=""></button>';
   dialog.querySelector('.adventure-panel').append(route);
-  route.querySelector('button').onclick=()=>confirm?.();
+  route.querySelector('button:not(.next-adventure)').onclick=()=>confirm?.('forest');
+  const desertButton=route.querySelector('.next-adventure');
+  // The desert stays locked (and grey) until the bear has been defeated.
+  function lockDesert(unlocked){
+    desertButton.disabled=!unlocked;
+    const label=unlocked?'Aventura do Minotauro: deserto':'Deserto bloqueado: derrote o urso para liberar';
+    desertButton.setAttribute('aria-label',label);desertButton.title=label;
+  }
+  desertButton.onclick=()=>{if(!desertButton.disabled)confirm?.('desert');};
   let confirm = null;
   let cancel = null;
   let returnFocus = null;
@@ -69,7 +77,8 @@ function createAdventureDialog() {
     }
     dialog.focus({preventScroll:true});
   }
-  function showMap(onConfirm,onCancel){
+  function showMap(onConfirm,onCancel,{desertUnlocked=false}={}){
+    lockDesert(desertUnlocked);
     show('Mapa de Aventura',false,onConfirm,onCancel);
     actions.hidden=true;choices.hidden=true;route.hidden=false;
     dialog.classList.add('map-view');

@@ -73,7 +73,7 @@ test('coin rewards grow with level, the boss pays the most and pickup pays the f
     e.update(.01);
     return paid.sort((a,b)=>a-b);
   })()`, context);
-  assert.deepEqual(plain(collected), [4,4,6,50]);
+  assert.deepEqual(plain(collected), [4,6,50]);
 });
 test('HUD keeps the same XP and level when switching between adventure and home', () => {
   function element() {
@@ -166,7 +166,7 @@ test('death resets coins, carried materials and unprotected XP', () => {
  const boss=createEncounter(map,pawn,'knight',()=>{},{level:5,boss:true});
  return {low:a.enemies.every(e=>e.kind==='gnome'),yellow:b.enemies.some(e=>e.kind==='yellowGnome'),hp:b.stats.hp,damage:b.stats.damage,boss:boss.enemies.map(e=>e.kind),count:b.enemies.length};
  })()`,context);
- assert(result.low);assert(result.yellow);assert.equal(result.hp,15);assert.equal(result.damage,7);assert.deepEqual(plain(result.boss),['bear','gnome','gnome','yellowGnome']);assert(result.count>=6&&result.count<=8);
+ assert(result.low);assert(result.yellow);assert.equal(result.hp,15);assert.equal(result.damage,7);assert.deepEqual(plain(result.boss),['bear','gnome','yellowGnome']);assert(result.count>=4&&result.count<=5);
  });
 
 test('ranged impact respects radius and knight shield; class upgrades preserve missing health',()=>{

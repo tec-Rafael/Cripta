@@ -1,8 +1,9 @@
-function createAdventure(pawn, changeWorld) {
+function createAdventure(pawn, changeWorld, {desertUnlocked = () => true} = {}) {
   const ui = createAdventureDialog();
   const home = MapGenerator.generateHome();
   let adventuring = false;
   let character = 'pawn';
+  let biome = 'forest', pendingBiome = 'forest';
 
   function enter(map, isAdventure) {
     adventuring = isAdventure;
@@ -15,8 +16,9 @@ function createAdventure(pawn, changeWorld) {
   function close() { ui.close(); }
   function startAdventure(selected) {
     character = selected;
+    biome = pendingBiome;
     close();
-    enter(MapGenerator.generate(), true);
+    enter(MapGenerator.generate(Math.random, {biome}), true);
   }
   function start() { enter(home, false); }
   function clickableBuilding(map, canvas, event, requireReach = true) {
@@ -53,12 +55,13 @@ function createAdventure(pawn, changeWorld) {
     } else if (adventuring) {
       ui.show('Deseja avançar para outro mundo?', false, () => {
         close();
-        enter(MapGenerator.generate(), true);
+        enter(MapGenerator.generate(Math.random, {biome}), true);
       }, () => {});
     } else {
-      ui.showMap(() => {
+      ui.showMap(world => {
+        pendingBiome = world === 'desert' && desertUnlocked() ? 'desert' : 'forest';
         ui.show('Escolha seu personagem', true, startAdventure, () => {});
-      }, () => {});
+      }, () => {}, {desertUnlocked:desertUnlocked()});
     }
     return true;
   }

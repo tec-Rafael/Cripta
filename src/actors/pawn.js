@@ -21,7 +21,9 @@ function createPawn(controls) {
       direction=target?(Math.abs(target.x-player.x)>.04?[Math.sign(target.x-player.x),0]:[0,Math.sign(target.y-player.y)]):[0,0];
     }
     const [dx, dy] = direction;
-    const stride = 3.8 * Math.min(dt, .05);
+    // A guarding knight, in an adventure or in a raid at home, walks at 40% of the running speed.
+    const guarding = Boolean(encounter?.guarding || (map.raid?.active && map.raid.sim?.player?.guarding));
+    const stride = 3.8 * (guarding ? .4 : 1) * Math.min(dt, .05);
     let moving = false;
     if (dx || dy) {
       heading = {x:dx,y:dy};

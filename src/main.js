@@ -69,6 +69,17 @@ try {
     localStorage.setItem(testKey,'done');
   }
 } catch {}
+// One-time local grant to test the hyenas: the bear checkpoint (which opens the desert) and level 7.
+try {
+  const testKey='cripta.local.hyena-test.2026-12-07.v1';
+  const localGame=location.protocol==='file:' ||
+    ['http:','https:'].includes(location.protocol)&&['localhost','127.0.0.1','::1','[::1]'].includes(location.hostname);
+  if(localGame&&!localStorage.getItem(testKey)){
+    if(progression.checkpoint<5)progression.defeatBoss(5);
+    progression.add(Math.max(0,1400-progression.state.totalXP));
+    localStorage.setItem(testKey,'done');
+  }
+} catch {}
 // One-time local burning house for the raid repair test.
 try {
   const testKey='cripta.local.raid-repair-test.2026-11-29.v1';
@@ -129,7 +140,7 @@ function syncBattle(){
     bar.setAttribute('aria-valuemax',e.stats.hp);bar.setAttribute('aria-valuenow',e.hp);
     bar.style.setProperty('--health',e.hp/e.stats.hp*100+'%');
     el('life').querySelector('b').textContent=e.hp+' / '+e.stats.hp;
-    for(const kind of ['gnome','yellowGnome','bear']){
+    for(const kind of ['gnome','yellowGnome','bear','snake','hyena','minotaur']){
       const count=e.enemies.filter(enemy=>enemy.kind===kind&&enemy.hp>0).length;
       const row=el('remaining-'+kind);row.hidden=count===0;row.querySelector('b').textContent=count;
     }
@@ -196,10 +207,10 @@ canvas.addEventListener('pointerup',event=>{
   const rect=canvas.getBoundingClientRect();
   const x=(event.clientX-rect.left)*canvas.width/rect.width;
   const y=(event.clientY-rect.top)*canvas.height/rect.height;
-  const hit=map.encounter.enemies.map(enemy=>{
+  const hit=[...map.encounter.enemies,...map.encounter.mineTargets.filter(t=>t.mine.state==='active')].map(enemy=>{
     const p=canvas.worldToScreen(enemy);
     return {enemy,distance:Math.hypot(x-p.x,y-p.y+25)};
-  }).filter(h=>h.distance<42).sort((a,b)=>a.distance-b.distance)[0];
+  }).filter(h=>h.distance<(h.enemy.mine?90:h.enemy.kind==='minotaur'?70:42)).sort((a,b)=>a.distance-b.distance)[0];
   if(hit){
     selectedEnemy=hit.enemy;
     map.encounter.selected=selectedEnemy;
@@ -232,8 +243,8 @@ function changeWorld(next) {
   map.dry = map.land.map((row,y) => row.map((cell,x) => cell && !map.pools[y][x]));
   pawn.spawn(map);
   const bossLevel=progression.nextBoss;
-  map.encounter=map.name==='Aventura'?createEncounter(map,pawn,pawn.character,collectCoin,{level:progression.state.level,bossLevel:bossLevel??5,boss:forceBossTest||(bossLevel!==null&&progression.state.level>=bossLevel),onDefeat:enemy=>{if(enemy.bossLevel){progression.defeatBoss(enemy.bossLevel);}progression.add(enemy.xp);map.encounter?.levelUp(progression.state.level);}}):null;
-  if(map.encounter)forceBossTest=false;
+  map.encounter=map.name==='Aventura'?createEncounter(map,pawn,pawn.character,collectCoin,{level:progression.state.level,bossLevel:bossLevel??5,boss:map.desert?(bossLevel!==null&&progression.state.level>=bossLevel):forceBossTest||(bossLevel!==null&&progression.state.level>=bossLevel),onDefeat:enemy=>{if(enemy.bossLevel){progression.defeatBoss(enemy.bossLevel);}progression.add(enemy.xp);map.encounter?.levelUp(progression.state.level);}}):null;
+  if(map.encounter&&!map.desert)forceBossTest=false;
   homeConstruction.attach(map);
   homeInventory.attach(map);
   if(map.name==='Lar'&&!map.raid)map.raid=createHomeRaid(map,pawn,{level:()=>progression.state.level,construction:homeConstruction,warehouse,inventory:homeInventory,notify:notifyBattle});
@@ -268,7 +279,8 @@ const warehouse=createWarehouse(homeInventory,pawn,{
   get coins(){return wallet;},
   change(amount){wallet+=amount;el('wallet').textContent=wallet;try{localStorage.setItem('cripta.coins',String(wallet));}catch{}}
 });
-const adventure = createAdventure(pawn, changeWorld);
+// The desert opens once the bear, the first boss, has been defeated.
+const adventure = createAdventure(pawn, changeWorld, {desertUnlocked:()=>progression.checkpoint>=5});
 el('game-over').addEventListener('cancel',event=>event.preventDefault());
 function clearCoinsOnDeath(){
   // Restore the last defeated boss checkpoint; keep home resources.
@@ -324,7 +336,8 @@ function render(time) {
 
 async function start() {
   try {
-    drawScene = createScene(canvas, await loadImages(), {get matches(){return reducedMotion.matches||el('quiet-world').checked;}});
+    const images = await loadImages();
+    drawScene = createScene(canvas, images, {get matches(){return reducedMotion.matches||el('quiet-world').checked;}}, await createDesertImages(images));
     document.querySelector('#loading').hidden = true;
     adventure.start();
     requestAnimationFrame(render);

@@ -9,7 +9,14 @@ function fenceTouchesMountain(map, from, to) {
   return false;
 }
 
-function createScene(canvas, images, reducedMotion) {
+function createScene(canvas, baseImages, reducedMotion, desertImages = null) {
+  let images = baseImages;
+  // Desert enemies: frame of the swing that hurts, size on screen, ground row of the sheets, shadow and health bar.
+  const desertEnemies = {
+    snake:{impact:3,scale:1,ground:35,shadow:[35,6],bar:34,barY:-84},
+    hyena:{impact:5,scale:1,ground:12,shadow:[26,11],bar:34,barY:-92},
+    minotaur:{impact:6,scale:1.15,ground:59,shadow:[44,15],bar:56,barY:-150},
+  };
   const SIZE = MapGenerator.size;
   const TILE = 64;
   const buildingOpacity = new WeakMap();
@@ -22,7 +29,13 @@ function createScene(canvas, images, reducedMotion) {
     ctx.drawImage(images[kind], frame * frameWidth, 0, frameWidth, frameHeight, x, y, width, height);
   }
 
-  function terrain(mask, image, view, elevated = false, ramps = []) {
+  // Beach rings of a desert island: 1 = shoreline tiles (edge art), 2 = the soft band behind them.
+  function beachRing(mask, x, y) {
+    if (![[1,0],[-1,0],[0,1],[0,-1]].every(([dx,dy]) => inside(mask, x+dx, y+dy))) return 1;
+    return [[2,0],[-2,0],[0,2],[0,-2],[1,1],[-1,1],[1,-1],[-1,-1]].some(([dx,dy]) => !inside(mask, x+dx, y+dy)) ? 2 : 0;
+  }
+
+  function terrain(mask, image, view, elevated = false, ramps = [], beach = false) {
     for (let y = view.top; y < view.bottom; y++) {
       for (let x = view.left; x < view.right; x++) {
         if (!inside(mask, x, y)) continue;
@@ -55,7 +68,10 @@ function createScene(canvas, images, reducedMotion) {
             ctx.drawImage(image, 496, 320, 16, 64, dx+48, dy, 16, 64);
           }
         }
-        ctx.drawImage(image, sourceX, sy, 64, 64, dx, dy - (elevated ? 64 : 0), 64, 64);
+        const ring = beach ? beachRing(mask, x, y) : 0;
+        if (ring === 2) { ctx.drawImage(images.beachSoft, 0, 0, 64, 64, dx, dy, 64, 64); continue; }
+        // Wet sand on the shoreline tiles keeps the same rounded edge art.
+        ctx.drawImage(ring === 1 ? images.wet : image, sourceX, sy, 64, 64, dx, dy - (elevated ? 64 : 0), 64, 64);
       }
     }
   }
@@ -82,6 +98,7 @@ function createScene(canvas, images, reducedMotion) {
 
   let placementCamera=null,returnCamera=null,cameraMap=null,lastCameraTime=null;
   function draw(map, pawn, time) {
+    images = map.desert && desertImages ? desertImages : baseImages;
     const cameraDt=lastCameraTime===null?25:Math.min(50,Math.max(0,time-lastCameraTime));
     lastCameraTime=time;
     if(cameraMap!==map){placementCamera=null;returnCamera=null;cameraMap=map;}
@@ -174,13 +191,35 @@ function createScene(canvas, images, reducedMotion) {
     }
     terrain(map.surface, images.wet, view);
     const dry = map.dry;
-    terrain(dry, images.terrain, view);
+    const beach = Boolean(map.desert && images.beachSoft && images.sandRipples);
+    terrain(dry, images.terrain, view, false, [], beach);
     // Soft patches of a second grass palette enrich open spaces.
     for (let y = view.top; y < view.bottom; y++) for (let x = view.left; x < view.right; x++) {
       if (!dry[y][x] || map.raised[y][x] || map.paths[y][x]) continue;
       if ([[1,0],[-1,0],[0,1],[0,-1]].every(([dx,dy]) => inside(dry,x+dx,y+dy))) {
         const variation = Math.sin(x*.7+y*.9+map.theme);
         if (variation > .2) ctx.drawImage(images.grass,64,64,64,64,MARGIN+x*TILE,MARGIN+y*TILE,64,64);
+      }
+    }
+    // Darker sand scattered over the open dunes, away from the beach band.
+    if (beach) {
+      const seed = map.seed ?? map.theme;
+      for (let y = view.top; y < view.bottom; y++) for (let x = view.left; x < view.right; x++) {
+        if (!dry[y][x] || map.raised[y][x] || map.paths[y][x] || beachRing(dry,x,y)) continue;
+        const n = Math.sin(x*.62+seed*1.7) + Math.sin(y*.71-seed*2.3) + Math.sin((x+y)*.37+seed);
+        if (n > 1.5) ctx.drawImage(images.sandShade,0,0,64,64,MARGIN+x*TILE,MARGIN+y*TILE,64,64);
+      }
+      // Dune ripples: short wavy marks scattered at random, fixed for each world.
+      for (let y = view.top; y < view.bottom; y++) for (let x = view.left; x < view.right; x++) {
+        if (!dry[y][x] || map.raised[y][x] || map.paths[y][x] || beachRing(dry,x,y)) continue;
+        let h = Math.imul(x+1,73856093) ^ Math.imul(y+1,19349663) ^ Math.imul(seed+1,83492791);
+        h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); h = (h ^ (h >>> 15)) >>> 0;
+        if (h % 100 >= 22) continue;
+        const ripple = images.sandRipples[(h >>> 8) % images.sandRipples.length];
+        const rx = MARGIN + x*TILE + (h >>> 12) % (TILE - ripple.width + 1), ry = MARGIN + y*TILE + (h >>> 18) % (TILE - ripple.height + 1);
+        if ((h >>> 24) & 1) {
+          ctx.save(); ctx.translate(rx + ripple.width, ry); ctx.scale(-1, 1); ctx.drawImage(ripple, 0, 0); ctx.restore();
+        } else ctx.drawImage(ripple, rx, ry);
       }
     }
     const encounter=map.encounter;
@@ -201,7 +240,7 @@ function createScene(canvas, images, reducedMotion) {
       actors.push({kind:'worksiteFence',x:work.site.x,y:work.site.y+1,hill:0,site:work.site,model:work.model});
     // Use the feet for depth on every frame, including all demolition swings.
     const base = item => item === pawn || item.kind === 'npc' || item.kind === 'raidActor' || fighters.includes(item) ? item.y :
-      item.y + ({tree:item.variant <= 2 ? .92 : .71, house:.68, tower:.57, sheep:.33, bush:.05, gold:.31, rock:rockFootprint(item).y-item.y-rockFootprint(item).ry, worksiteFence:.25}[item.kind] ?? .55);
+      item.y + ({tree:item.variant <= 2 ? .92 : .71, house:.68, tower:.57, mine:.7, villageHouse:.7, villageTower:.7, sheep:.33, bush:.05, gold:.31, rock:rockFootprint(item).y-item.y-rockFootprint(item).ry, worksiteFence:.25}[item.kind] ?? .55);
     const level = item => item === pawn || item.kind === 'npc' || item.kind === 'raidActor' || fighters.includes(item)
       ? map.heights[Math.floor(item.y)]?.[Math.floor(item.x)] || 0
       : item.hill || 0;
@@ -286,13 +325,33 @@ function createScene(canvas, images, reducedMotion) {
         const col=Math.floor(item.x),row=Math.floor(item.y);
         const lift=mountainHeight(map,col,row,item.x-col);
         ctx.save();ctx.translate(MARGIN+item.x*TILE,MARGIN+(item.y-lift)*TILE);
-        if(['gnome','yellowGnome','bear'].includes(item.kind)){
+        if(['gnome','yellowGnome','bear','snake','hyena','minotaur'].includes(item.kind)){
           const config=item.config||hammerGnome;
           if(encounter.selected===item){
             ctx.strokeStyle='#ffe28a';ctx.lineWidth=2;
             ctx.beginPath();ctx.ellipse(0,0,19,8,0,0,Math.PI*2);ctx.stroke();
           }
           const attacking=item.phase==='strike'||item.phase==='recover';
+          const desert=desertEnemies[item.kind];
+          if(desert){
+            // Desert sheets: square frames whose feet rest on the bottom edge; the swing lands on desert.impact.
+            const sheet=images[item.kind+(attacking?'Strike':item.moving?'Run':'Idle')];
+            const size=sheet.height,frames=sheet.width/size,k=desert.impact;
+            let frame;
+            if(item.phase==='strike')frame=item.clock<config.windup?Math.min(k-1,Math.floor(item.clock/config.windup*k)):k;
+            else if(item.phase==='recover')frame=Math.min(frames-1,k+1+Math.floor(item.clock/Math.max(.01,config.rest)*(frames-k-1)));
+            else frame=Math.floor(item.clock*(item.moving?12:8))%frames;
+            // Every frame keeps the creature's ground point at the same spot (the world position), with a soft shadow.
+            ctx.fillStyle='rgba(60,45,30,.22)';ctx.beginPath();
+            ctx.ellipse(0,0,desert.shadow[0]*desert.scale,desert.shadow[1]*desert.scale,0,0,Math.PI*2);ctx.fill();
+            ctx.save();ctx.scale(item.facing*desert.scale,desert.scale);
+            ctx.drawImage(sheet,frame*size,0,size,size,-size/2,-size+desert.ground,size,size);
+            ctx.restore();
+            const half=desert.bar/2;
+            ctx.fillStyle='#321e23';ctx.fillRect(-half-1,desert.barY,desert.bar+2,5);
+            ctx.fillStyle='#df7157';ctx.fillRect(-half,desert.barY+1,desert.bar*Math.max(0,item.hp)/config.hp,3);
+            ctx.restore();return;
+          }
           const prefix=item.kind==='bear'?'bear':item.kind==='yellowGnome'?'yellow':'gnome';
           const sheet=images[prefix+(attacking?'Strike':item.moving?'Run':'Idle')];
           const size=sheet.height, frames=sheet.width/size;
@@ -326,7 +385,13 @@ function createScene(canvas, images, reducedMotion) {
           ctx.fillStyle='#321e23';ctx.fillRect(-17,-62,34,5);
           ctx.fillStyle='#df7157';ctx.fillRect(-16,-61,32*item.hp/config.hp,3);
         }else if(item.kind==='enemyShot'){
+          if(item.sprite==='bone'){
+            // The hyena's thrown bone (the pack's own bone sprite) spins end over end.
+            const bone=images.hyenaBone;
+            ctx.translate(0,-14);ctx.rotate((item.age||0)*16);ctx.drawImage(bone,-bone.width/2,-bone.height/2);
+          }else{
           ctx.fillStyle='#615b43';ctx.strokeStyle='#26343d';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-12,6,0,Math.PI*2);ctx.fill();ctx.stroke();
+          }
         }else if(item.kind==='goldDrop'||item.kind==='stoneDrop'||item.kind==='wood'){
           ctx.translate(0,-(item.hop||0));ctx.rotate(item.tilt||0);
           ctx.scale(item.pop??1,item.pop??1);
@@ -352,7 +417,7 @@ function createScene(canvas, images, reducedMotion) {
       }
       const x = MARGIN + item.x * TILE, y = MARGIN + item.y * TILE - (item.hill || 0)*TILE;
       if (item.kind === 'tree' && !item.removed && item.felled) ctx.drawImage(images['stump'+item.variant],x-40,y-112,144,192);
-      if (item.kind === 'tree' && !item.removed && !item.felled) drawSprite('tree'+item.variant, (tick+item.phase)%8, images['tree'+item.variant].width/8, images['tree'+item.variant].height, x-40,y-112,144,192);
+      if (item.kind === 'tree' && !item.removed && !item.felled) drawSprite('tree'+item.variant, ((map.desert?Math.floor(tick/3):tick)+item.phase)%8, images['tree'+item.variant].width/8, images['tree'+item.variant].height, x-40,y-112,144,192);
       if (item.kind === 'bush') drawSprite('bush'+item.variant, (tick+item.phase)%8, 128,128,x-16,y-32,96,96);
       if (item.kind === 'sheep') {
         ctx.save(); ctx.translate(x+32,y); ctx.scale(item.facing,1);
@@ -373,6 +438,24 @@ function createScene(canvas, images, reducedMotion) {
         ctx.save();ctx.globalAlpha=opacity;
         ctx.drawImage(images[sprite],x,top,model.width,model.height);
         ctx.restore();
+      }
+      if (item.kind === 'villageHouse') ctx.drawImage(images.villageHouse, x, y-120, 128, 192);
+      // The tower sheet has four 256 px frames; the flags wave while the tower itself stays still.
+      if (item.kind === 'villageTower') drawSprite('villageTower', (tick+item.phase)%4, 256, 192, x-64, y-120, 256, 192);
+      if (item.kind === 'mine') {
+        const state = item.state || 'active', blast = state === 'destroying' ? item.clock : 0;
+        // The mine shakes, then collapses into rubble at the height of the explosion.
+        const shake = blast ? Math.round(Math.sin(blast*70) * 3 * (1-blast/.9)) : 0;
+        const ruined = state === 'ruin' || blast >= .35;
+        ctx.drawImage(ruined ? images.mineRuin : images.mineActive, x+shake, y-64, 192, 128);
+        if (blast) {
+          const frame = Math.min(8, Math.floor(blast/.9*9));
+          ctx.drawImage(images.mineBlast, frame*192, 0, 192, 192, x-24, y-112, 240, 240);
+        }
+        if (state === 'active') {
+          ctx.fillStyle = '#321e23'; ctx.fillRect(x+70, y-74, 52, 7);
+          ctx.fillStyle = '#e0a23a'; ctx.fillRect(x+72, y-72, 48*Math.max(0, item.hp)/item.maxHp, 3);
+        }
       }
       if (item.kind === 'gold' && !item.felled) {
         const variant = item.variant % 2 === 0 ? 6 : 5;
