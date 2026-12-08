@@ -417,7 +417,22 @@ function createScene(canvas, baseImages, reducedMotion, desertImages = null) {
       }
       const x = MARGIN + item.x * TILE, y = MARGIN + item.y * TILE - (item.hill || 0)*TILE;
       if (item.kind === 'tree' && !item.removed && item.felled) ctx.drawImage(images['stump'+item.variant],x-40,y-112,144,192);
-      if (item.kind === 'tree' && !item.removed && !item.felled) drawSprite('tree'+item.variant, ((map.desert?Math.floor(tick/3):tick)+item.phase)%8, images['tree'+item.variant].width/8, images['tree'+item.variant].height, x-40,y-112,144,192);
+      if (item.kind === 'tree' && !item.removed && !item.felled) {
+        let alpha = 1;
+        if (map.desert) {
+          // A cactus turns translucent while the player stands right behind it, so he is never lost behind one.
+          const feetX = MARGIN + pawn.x*TILE, feetY = MARGIN + pawn.depth(map)*TILE;
+          const ground = y + (item.variant <= 2 ? 59 : 45);
+          const covered = level(pawn) === level(item) && base(pawn) < base(item) &&
+            Math.abs(feetX-(x+32)) < 48 && feetY > ground-110;
+          const target = covered ? .4 : 1, previous = buildingOpacity.get(item) ?? 1;
+          alpha = reducedMotion.matches ? target : previous + (target-previous)*(1-Math.exp(-cameraDt/90));
+          buildingOpacity.set(item, alpha);
+        }
+        ctx.save(); ctx.globalAlpha = alpha;
+        drawSprite('tree'+item.variant, ((map.desert?Math.floor(tick/3):tick)+item.phase)%8, images['tree'+item.variant].width/8, images['tree'+item.variant].height, x-40,y-112,144,192);
+        ctx.restore();
+      }
       if (item.kind === 'bush') drawSprite('bush'+item.variant, (tick+item.phase)%8, 128,128,x-16,y-32,96,96);
       if (item.kind === 'sheep') {
         ctx.save(); ctx.translate(x+32,y); ctx.scale(item.facing,1);
